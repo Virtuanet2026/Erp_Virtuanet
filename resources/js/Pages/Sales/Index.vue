@@ -1,0 +1,324 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
+import Button from 'primevue/button';
+import InputText from 'primevue/inputtext';
+import Dropdown from 'primevue/dropdown';
+import Calendar from 'primevue/calendar';
+import Tag from 'primevue/tag';
+import Card from 'primevue/card';
+
+const props = defineProps({
+    sales: Object,
+    stats: Object,
+    filters: Object,
+});
+
+const search = ref(props.filters.search || '');
+const documentType = ref(props.filters.document_type || '');
+const paymentStatus = ref(props.filters.payment_status || '');
+const status = ref(props.filters.status || '');
+const dateFrom = ref(props.filters.date_from || '');
+const dateTo = ref(props.filters.date_to || '');
+
+const documentTypes = [
+    { label: 'Todos', value: '' },
+    { label: 'Factura', value: 'factura' },
+    { label: 'Boleta', value: 'boleta' },
+    { label: 'Nota de Venta', value: 'nota_venta' },
+];
+
+const paymentStatuses = [
+    { label: 'Todos', value: '' },
+    { label: 'Pendiente', value: 'pending' },
+    { label: 'Pago Parcial', value: 'partial' },
+    { label: 'Pagado', value: 'paid' },
+    { label: 'Vencido', value: 'overdue' },
+];
+
+const statuses = [
+    { label: 'Todos', value: '' },
+    { label: 'Borrador', value: 'draft' },
+    { label: 'Confirmado', value: 'confirmed' },
+    { label: 'Anulado', value: 'cancelled' },
+];
+
+const applyFilters = () => {
+    router.get(route('sales.index'), {
+        search: search.value,
+        document_type: documentType.value,
+        payment_status: paymentStatus.value,
+        status: status.value,
+        date_from: dateFrom.value,
+        date_to: dateTo.value,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+    });
+};
+
+const clearFilters = () => {
+    search.value = '';
+    documentType.value = '';
+    paymentStatus.value = '';
+    status.value = '';
+    dateFrom.value = '';
+    dateTo.value = '';
+    applyFilters();
+};
+
+const getDocumentTypeSeverity = (type) => {
+    const severities = {
+        factura: 'info',
+        boleta: 'success',
+        nota_venta: 'warning',
+    };
+    return severities[type] || 'secondary';
+};
+
+const getPaymentStatusSeverity = (status) => {
+    const severities = {
+        pending: 'warning',
+        partial: 'info',
+        paid: 'success',
+        overdue: 'danger',
+    };
+    return severities[status] || 'secondary';
+};
+
+const getStatusSeverity = (status) => {
+    const severities = {
+        draft: 'secondary',
+        confirmed: 'success',
+        cancelled: 'danger',
+    };
+    return severities[status] || 'secondary';
+};
+
+const formatCurrency = (value) => {
+    return new Intl.NumberFormat('es-CL', {
+        style: 'currency',
+        currency: 'CLP',
+        minimumFractionDigits: 0
+    }).format(value);
+};
+
+const formatDate = (value) => {
+    return new Date(value).toLocaleDateString('es-PE');
+};
+</script>
+
+<template>
+    <Head title="Ventas" />
+
+    <AuthenticatedLayout>
+        <div class="py-12">
+            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+                <div class="mb-6 flex justify-between items-center">
+                    <h2 class="text-3xl font-bold text-gray-800">Ventas</h2>
+                    <Link :href="route('sales.create')">
+                        <Button label="Nueva Venta" icon="pi pi-plus" />
+                    </Link>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <Card>
+                        <template #content>
+                            <div class="text-center">
+                                <div class="text-gray-500 text-sm mb-2">Total Ventas</div>
+                                <div class="text-2xl font-bold text-blue-600">
+                                    {{ formatCurrency(stats.total_sales) }}
+                                </div>
+                            </div>
+                        </template>
+                    </Card>
+                    <Card>
+                        <template #content>
+                            <div class="text-center">
+                                <div class="text-gray-500 text-sm mb-2">Por Cobrar</div>
+                                <div class="text-2xl font-bold text-orange-600">
+                                    {{ formatCurrency(stats.pending_amount) }}
+                                </div>
+                            </div>
+                        </template>
+                    </Card>
+                    <Card>
+                        <template #content>
+                            <div class="text-center">
+                                <div class="text-gray-500 text-sm mb-2">N° Ventas</div>
+                                <div class="text-2xl font-bold text-green-600">
+                                    {{ stats.sales_count }}
+                                </div>
+                            </div>
+                        </template>
+                    </Card>
+                    <Card>
+                        <template #content>
+                            <div class="text-center">
+                                <div class="text-gray-500 text-sm mb-2">Ventas Hoy</div>
+                                <div class="text-2xl font-bold text-purple-600">
+                                    {{ formatCurrency(stats.today_sales) }}
+                                </div>
+                            </div>
+                        </template>
+                    </Card>
+                </div>
+
+                <!-- Filtros -->
+                <Card class="mb-6">
+                    <template #content>
+                        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                            <div class="col-span-1 md:col-span-3 lg:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Buscar</label>
+                                <InputText
+                                    v-model="search"
+                                    placeholder="Número, cliente..."
+                                    class="w-full"
+                                    @keyup.enter="applyFilters"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Tipo</label>
+                                <Dropdown
+                                    v-model="documentType"
+                                    :options="documentTypes"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Tipo documento"
+                                    class="w-full"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Pago</label>
+                                <Dropdown
+                                    v-model="paymentStatus"
+                                    :options="paymentStatuses"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Estado pago"
+                                    class="w-full"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                                <Dropdown
+                                    v-model="status"
+                                    :options="statuses"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Estado"
+                                    class="w-full"
+                                />
+                            </div>
+                            <div class="flex items-end gap-2">
+                                <Button label="Filtrar" icon="pi pi-search" @click="applyFilters" class="flex-1" />
+                                <Button label="Limpiar" icon="pi pi-times" @click="clearFilters" severity="secondary" outlined />
+                            </div>
+                        </div>
+                    </template>
+                </Card>
+
+                <!-- Tabla -->
+                <Card>
+                    <template #content>
+                        <DataTable
+                            :value="sales.data"
+                            :rows="15"
+                            stripedRows
+                            :paginator="false"
+                            responsiveLayout="scroll"
+                        >
+                            <Column field="sale_number" header="Número" sortable>
+                                <template #body="slotProps">
+                                    <Link
+                                        :href="route('sales.show', slotProps.data.id)"
+                                        class="text-blue-600 hover:underline font-medium"
+                                    >
+                                        {{ slotProps.data.serie }}-{{ String(slotProps.data.correlative).padStart(8, '0') }}
+                                    </Link>
+                                </template>
+                            </Column>
+                            <Column field="document_type" header="Tipo" sortable>
+                                <template #body="slotProps">
+                                    <Tag
+                                        :value="slotProps.data.document_type === 'factura' ? 'Factura' : slotProps.data.document_type === 'boleta' ? 'Boleta' : 'Nota Venta'"
+                                        :severity="getDocumentTypeSeverity(slotProps.data.document_type)"
+                                    />
+                                </template>
+                            </Column>
+                            <Column field="customer.name" header="Cliente" sortable />
+                            <Column field="sale_date" header="Fecha" sortable>
+                                <template #body="slotProps">
+                                    {{ formatDate(slotProps.data.sale_date) }}
+                                </template>
+                            </Column>
+                            <Column field="total" header="Total" sortable>
+                                <template #body="slotProps">
+                                    <span class="font-semibold">{{ formatCurrency(slotProps.data.total) }}</span>
+                                </template>
+                            </Column>
+                            <Column field="balance" header="Saldo" sortable>
+                                <template #body="slotProps">
+                                    <span :class="slotProps.data.balance > 0 ? 'text-orange-600 font-semibold' : 'text-gray-400'">
+                                        {{ formatCurrency(slotProps.data.balance) }}
+                                    </span>
+                                </template>
+                            </Column>
+                            <Column field="payment_status" header="Estado Pago" sortable>
+                                <template #body="slotProps">
+                                    <Tag
+                                        :value="slotProps.data.payment_status === 'pending' ? 'Pendiente' : slotProps.data.payment_status === 'partial' ? 'Parcial' : slotProps.data.payment_status === 'paid' ? 'Pagado' : 'Vencido'"
+                                        :severity="getPaymentStatusSeverity(slotProps.data.payment_status)"
+                                    />
+                                </template>
+                            </Column>
+                            <Column field="status" header="Estado" sortable>
+                                <template #body="slotProps">
+                                    <Tag
+                                        :value="slotProps.data.status === 'draft' ? 'Borrador' : slotProps.data.status === 'confirmed' ? 'Confirmado' : 'Anulado'"
+                                        :severity="getStatusSeverity(slotProps.data.status)"
+                                    />
+                                </template>
+                            </Column>
+                            <Column header="Acciones">
+                                <template #body="slotProps">
+                                    <div class="flex gap-2">
+                                        <Link :href="route('sales.show', slotProps.data.id)">
+                                            <Button icon="pi pi-eye" severity="info" text rounded />
+                                        </Link>
+                                    </div>
+                                </template>
+                            </Column>
+                        </DataTable>
+
+                        <!-- Paginación personalizada -->
+                        <div class="flex justify-between items-center mt-4" v-if="sales.links.length > 3">
+                            <div class="text-sm text-gray-600">
+                                Mostrando {{ sales.from }} - {{ sales.to }} de {{ sales.total }} resultados
+                            </div>
+                            <div class="flex gap-1">
+                                <template v-for="(link, index) in sales.links" :key="index">
+                                    <Link
+                                        v-if="link.url"
+                                        :href="link.url"
+                                        :class="[
+                                            'px-3 py-2 text-sm rounded',
+                                            link.active
+                                                ? 'bg-blue-600 text-white'
+                                                : 'bg-white text-gray-700 hover:bg-gray-100'
+                                        ]"
+                                        v-html="link.label"
+                                    />
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </Card>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

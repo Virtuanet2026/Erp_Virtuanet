@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class SaleItem extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'sale_id',
+        'quotation_id',
+        'product_id',
+        'product_name',
+        'product_sku',
+        'quantity',
+        'unit_price',
+        'discount_percentage',
+        'discount_amount',
+        'subtotal',
+        'tax_amount',
+        'total',
+        'notes',
+    ];
+
+    protected $casts = [
+        'quantity' => 'decimal:2',
+        'unit_price' => 'decimal:2',
+        'discount_percentage' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'subtotal' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'total' => 'decimal:2',
+    ];
+
+    // Relationships
+    public function sale()
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
+    public function quotation()
+    {
+        return $this->belongsTo(Quotation::class);
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+}

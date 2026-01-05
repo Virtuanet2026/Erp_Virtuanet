@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Product;
+use App\Models\Category;
+use App\Models\ProductStock;
+use App\Models\Warehouse;
+use App\Models\InventoryMovement;
+use App\Models\ActivityLog;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class ProductController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = Product::with(['category', 'stock.warehouse'])
+            ->when(Auth::user()->company_id, function ($q) {
+                $q->where('company_id', Auth::user()->company_id);
+            });
+
+        // Filtros
+        if ($request->search) {
+            $query->where(function ($q) use ($request) {
+                $q->where('name', 'like', "%{$request->search}%")
+                  ->orWhere('sku', 'like', "%{$request->search}%")
+                  ->orWhere('barcode', 'like', "%{$request->search}%");
+            });
+        }
+
+        if ($request->category_id) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->has('is_active')) {
+            $query->where('is_active', $request->is_active);
+        }
+
+        if ($request->low_stock) {
+            $query->whereHas('stock', function ($q) {
+                $q->havingRaw('SUM(quantity) <= products.min_stock');
+            });
+        }
+
+        $products = $query->latest()->paginate(15);
+
+        // Calcular y agregar el stock total de todos los almacenes
+        $products->getCollection()->transform(function ($product) {
+            $product->total_stock = $product->stock->sum('quantity');
+            return $product;
+        });
+
+        return Inertia::render('Products/Index', [
+            'products' => $products,
+            'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
+            'filters' => $request->only(['search', 'category_id', 'is_active', 'low_stock']),
+            'stats' => [
+                'total' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->count(),
+                'active' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->where('is_active', true)->count(),
+                'low_stock' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))
+                    ->whereHas('stock', function ($q) {
+                        $q->select('product_id')
+                          ->groupBy('product_id')
+                          ->havingRaw('SUM(quantity) <= products.min_stock');
+                    })->count(),
+            ]
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('Products/Create', [
+            'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
+            'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'category_id' => 'nullable|exists:categories,id',
+            'sku' => 'required|string|unique:products,sku',
+            'barcode' => 'nullable|string|unique:products,barcode',
+            'description' => 'nullable|string',
+            'cost_price' => 'required|numeric|min:0',
+            'sale_price' => 'required|numeric|min:0',
+            'wholesale_price' => 'nullable|numeric|min:0',
+            'min_stock' => 'required|integer|min:0',
+            'max_stock' => 'nullable|integer|min:0',
+            'unit' => 'required|in:unidad,kg,litro,metro,caja,paquete',
+            'track_stock' => 'boolean',
+            'images' => 'nullable|array',
+            'variants' => 'nullable|array',
+        ]);
+
+        $product = Product::create([
+            'company_id' => Auth::user()->company_id,
+            ...$validated,
+        ]);
+
+        // Crear el stock inicial en todos los almacenes seleccionados
+        if ($request->has('initial_stock')) {
+            foreach ($request->initial_stock as $warehouse_id => $quantity) {
+                if ($quantity > 0) {
+                    ProductStock::create([
+                        'product_id' => $product->id,
+                        'warehouse_id' => $warehouse_id,
+                        'quantity' => $quantity,
+                    ]);
+
+                    // Registrar el movimiento inicial en el inventario
+                    InventoryMovement::create([
+                        'product_id' => $product->id,
+                        'warehouse_id' => $warehouse_id,
+                        'user_id' => Auth::id(),
+                        'type' => 'entrada',
+                        'quantity' => $quantity,
+                        'previous_stock' => 0,
+                        'new_stock' => $quantity,
+                        'notes' => 'Stock inicial',
+                    ]);
+                }
+            }
+        }
+
+        ActivityLog::create([
+            'user_id' => Auth::id(),
+            'company_id' => Auth::user()->company_id,
+            'action' => 'create',
+            'module' => 'products',
+            'description' => "Producto {$product->name} creado",
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ]);
+
+        return redirect()->route('products.index')
+            ->with('success', 'Producto creado exitosamente');
+    }
+
+    public function show(Product $product)
+    {
+        $product->load(['category', 'stock.warehouse', 'movements' => function ($q) {
+            $q->with(['user', 'warehouse'])->latest()->limit(20);
+        }]);
+
+        return Inertia::render('Products/Show', [
+            'product' => $product,
+            'total_stock' => $product->stock->sum('quantity'),
+        ]);
+    }
+
+    public function edit(Product $product)
+    {
+        $product->load('stock');
+
+        return Inertia::render('Products/Edit', [
+            'product' => $product,
+            'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
+            'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
+        ]);
+    }
+
+    public function update(Request $request, Product $product)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'category_id' => 'nullable|exists:categories,id',
+            'sku' => 'required|string|unique:products,sku,' . $product->id,
+            'barcode' => 'nullable|string|unique:products,barcode,' . $product->id,
+            'description' => 'nullable|string',
+            'cost_price' => 'required|numeric|min:0',
+            'sale_price' => 'required|numeric|min:0',
+            'wholesale_price' => 'nullable|numeric|min:0',
+            'min_stock' => 'required|integer|min:0',
+            'max_stock' => 'nullable|integer|min:0',
+            'unit' => 'required|in:unidad,kg,litro,metro,caja,paquete',
+            'is_active' => 'boolean',
+            'track_stock' => 'boolean',
+            'images' => 'nullable|array',
+            'variants' => 'nullable|array',
+        ]);
+
+        $oldValues = $product->toArray();
+        $product->update($validated);
+
+        ActivityLog::create([
+            'user_id' => Auth::id(),
+            'company_id' => Auth::user()->company_id,
+            'action' => 'update',
+            'module' => 'products',
+            'description' => "Producto {$product->name} actualizado",
+            'old_values' => $oldValues,
+            'new_values' => $product->toArray(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ]);
+
+        return redirect()->route('products.index')
+            ->with('success', 'Producto actualizado exitosamente');
+    }
+
+    public function destroy(Product $product, Request $request)
+    {
+        ActivityLog::create([
+            'user_id' => Auth::id(),
+            'company_id' => Auth::user()->company_id,
+            'action' => 'delete',
+            'module' => 'products',
+            'description' => "Producto {$product->name} eliminado",
+            'old_values' => $product->toArray(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ]);
+
+        $product->delete();
+
+        return redirect()->route('products.index')
+            ->with('success', 'Producto eliminado exitosamente');
+    }
+}
