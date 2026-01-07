@@ -291,9 +291,10 @@ class SaleController extends Controller
         $products = Product::where('company_id', auth()->user()->company_id)
             ->where('is_active', true)
             ->where(function($q) use ($search) {
-                $q->where('name', 'like', '%' . $search . '%')
-                  ->orWhere('sku', 'like', '%' . $search . '%')
-                  ->orWhere('barcode', 'like', '%' . $search . '%');
+                // Cambiamos 'like' por 'ilike' para que PostgreSQL encuentre todo
+                $q->where('name', 'ilike', '%' . $search . '%')
+                ->orWhere('sku', 'ilike', '%' . $search . '%')
+                ->orWhere('barcode', 'ilike', '%' . $search . '%');
             })
             ->with('stock')
             ->limit(10)
@@ -304,6 +305,7 @@ class SaleController extends Controller
                     'name' => $product->name,
                     'sku' => $product->sku,
                     'sale_price' => $product->sale_price,
+                    // Calculamos el stock actual para que el frontend lo sepa
                     'stock' => $product->stock->sum('quantity') ?? 0,
                 ];
             });

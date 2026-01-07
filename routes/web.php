@@ -55,6 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('customers/{customer}/notes', [CustomerController::class, 'addNote'])->name('customers.notes.store');
 
     // Productos e Inventario
+    Route::get('products/search', [SaleController::class, 'searchProducts'])->name('products.search');
     Route::resource('products', ProductController::class);
     Route::resource('categories', CategoryController::class);
     Route::resource('warehouses', WarehouseController::class);
@@ -74,7 +75,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Ventas
     Route::resource('sales', SaleController::class);
     Route::post('sales/{sale}/payments', [SaleController::class, 'addPayment'])->name('sales.payments.store');
-    Route::get('products/search', [SaleController::class, 'searchProducts'])->name('products.search');
+    
 
     // Proveedores (Compras)
     Route::resource('suppliers', SupplierController::class);

@@ -23,25 +23,29 @@ class ProductController extends Controller
             });
 
         // Filtros
-        if ($request->search) {
+        if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('sku', 'like', "%{$request->search}%")
-                  ->orWhere('barcode', 'like', "%{$request->search}%");
+                $search = $request->search;
+                // Usamos ilike para ignorar mayúsculas/minúsculas en PostgreSQL
+                $q->where('name', 'ilike', "%{$search}%")
+                    ->orWhere('sku', 'ilike', "%{$search}%")
+                    ->orWhere('barcode', 'ilike', "%{$search}%");
             });
         }
 
-        if ($request->category_id) {
+        if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
 
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->is_active);
+        if ($request->has('is_active') && $request->is_active !== null) {
+            $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
         }
-
-        if ($request->low_stock) {
+        // Solo filtrar por stock bajo si el usuario activó explícitamente el filtro
+        if ($request->boolean('low_stock')) {
             $query->whereHas('stock', function ($q) {
-                $q->havingRaw('SUM(quantity) <= products.min_stock');
+                $q->select('product_id')
+                ->groupBy('product_id')
+                ->havingRaw('SUM(quantity) <= products.min_stock');
             });
         }
 

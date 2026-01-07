@@ -71,30 +71,31 @@ const onProductSelect = (event) => {
 };
 
 const addItem = () => {
-    if (!selectedProduct.value || quantity.value <= 0) {
-        return;
-    }
+    // Si no hay producto seleccionado, no hace nada
+    if (!selectedProduct.value) return;
 
     const discountAmount = unitPrice.value * quantity.value * (discountPercentage.value / 100);
-    const subtotal = (unitPrice.value * quantity.value) - discountAmount;
+    const subtotalValue = (unitPrice.value * quantity.value) - discountAmount;
 
-    form.items.push({
+    // IMPORTANTE: Asegúrate de que los nombres aquí coincidan con los de tu <DataTable>
+    const newItem = {
         product_id: selectedProduct.value.id,
-        product_name: selectedProduct.value.name,
-        product_sku: selectedProduct.value.sku,
+        product_name: selectedProduct.value.name, // Verifica que sea .name y no .product_name
+        product_sku: selectedProduct.value.sku,   // Verifica que sea .sku y no .product_sku
         quantity: quantity.value,
         unit_price: unitPrice.value,
         discount_percentage: discountPercentage.value,
         discount_amount: discountAmount,
-        subtotal: subtotal,
-    });
+        subtotal: subtotalValue,
+    };
 
-    // Limpiar
+    // Usar spread operator para asegurar la reactividad en Vue 3
+    form.items = [...form.items, newItem];
+
+    // Limpiamos los campos para el siguiente producto
     selectedProduct.value = null;
-    productSearch.value = '';
     quantity.value = 1;
     unitPrice.value = 0;
-    discountPercentage.value = 0;
 };
 
 const removeItem = (index) => {
@@ -209,21 +210,18 @@ const submit = () => {
                             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-4 pb-4 border-b">
                                 <div class="md:col-span-4">
                                     <label class="block text-sm font-medium text-gray-700 mb-2">Buscar Producto</label>
-                                    <AutoComplete
-                                        v-model="productSearch"
-                                        :suggestions="productSuggestions"
-                                        @complete="searchProducts"
+                                    <AutoComplete 
+                                        v-model="selectedProduct" 
+                                        :suggestions="productSuggestions" 
+                                        @complete="searchProducts" 
                                         @item-select="onProductSelect"
-                                        optionLabel="name"
-                                        placeholder="Escriba para buscar..."
-                                        class="w-full"
+                                        optionLabel="name" 
+                                        placeholder="Escribe para buscar..."
+                                        forceSelection
                                     >
                                         <template #option="slotProps">
-                                            <div>
-                                                <div class="font-semibold">{{ slotProps.option.name }}</div>
-                                                <div class="text-sm text-gray-600">
-                                                    SKU: {{ slotProps.option.sku }} | Stock: {{ slotProps.option.stock }} | {{ formatCurrency(slotProps.option.sale_price) }}
-                                                </div>
+                                            <div class="flex align-items-center">
+                                                <div>{{ slotProps.option.name }} ({{ slotProps.option.sku }})</div>
                                             </div>
                                         </template>
                                     </AutoComplete>
