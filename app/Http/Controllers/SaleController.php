@@ -95,7 +95,7 @@ class SaleController extends Controller
             'customer_id' => 'required|exists:customers,id',
             'document_type' => 'required|in:factura,boleta,nota_venta',
             'sale_date' => 'required|date',
-            'due_date' => 'nullable|date|after_or_equal:sale_date',
+            'due_date' => 'nullable|date',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.01',
@@ -127,8 +127,29 @@ class SaleController extends Controller
             $itemsData = [];
 
             foreach ($validated['items'] as $item) {
-                $product = Product::find($item['product_id']);
                 
+                // 1. Buscamos el producto y calculamos su stock total en todas las bodegas
+    $product = Product::find($item['product_id']);
+    
+    // Usamos sum() para asegurarnos de capturar el 0 real o la suma de existencias
+    $stockActual = ProductStock::where('product_id', $item['product_id'])->sum('quantity');
+    
+    $cantidadPedida = floatval($item['quantity']);
+    $stockActual = floatval($stockActual);
+
+    // Log de seguridad para que revises en el archivo laravel.log si gustas
+    \Log::info("Validando Stock: {$product->name} (ID: {$product->id}) - Disponible: {$stockActual} - Pedido: {$cantidadPedida}");
+    //dd(['Producto' => $product->name, 'Total_Encontrado' => $totalStock, 'Registros' => $stocks->toArray()]);
+    // --- EL CORAZÓN DEL BUG-001 ---
+    if ($stockActual < $cantidadPedida) {
+        // Al lanzar esta excepción, el flujo salta directamente al catch(), 
+        // hace rollback y envía este mensaje al alert de Vue.
+        throw new \Exception("¡STOCK INSUFICIENTE! El producto {$product->name} solo tiene {$stockActual} unidades disponibles y estás intentando vender {$cantidadPedida}.");
+    }
+    
+            
+
+                // 4. Si pasó la validación, procedemos con los cálculos
                 $quantity = $item['quantity'];
                 $unitPrice = $item['unit_price'];
                 $discountPercentage = $item['discount_percentage'] ?? 0;
@@ -148,7 +169,6 @@ class SaleController extends Controller
                     'subtotal' => $itemSubtotal,
                 ];
             }
-
             // Aplicar descuento general a la venta
             $generalDiscount = $validated['discount_amount'] ?? 0;
             $subtotalAfterDiscount = $subtotal - $generalDiscount;
@@ -215,6 +235,7 @@ class SaleController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            //dd("BLOQUEADO POR VALIDACIÓN: " . $e->getMessage());
             return back()->with('error', 'Error al crear la venta: ' . $e->getMessage());
         }
     }

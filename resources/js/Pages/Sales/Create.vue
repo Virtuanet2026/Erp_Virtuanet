@@ -13,6 +13,16 @@ import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import AutoComplete from 'primevue/autocomplete';
 import axios from 'axios';
+import { usePage } from '@inertiajs/vue3';
+
+const page = usePage();
+
+watch(() => page.props.flash?.error, (message) => {
+    if (message) {
+        alert(message); // Aquí aparecerá el texto de "Stock insuficiente"
+        page.props.flash.error = null;
+    }
+}, { immediate: true });
 
 const props = defineProps({
     customers: Array,
@@ -128,7 +138,21 @@ const formatCurrency = (value) => {
 };
 
 const submit = () => {
-    form.post(route('sales.store'));
+    form.post(route('sales.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            // Verificamos si NO hay errores antes de limpiar y avisar
+            // Usamos "?" para evitar el error de "undefined" que viste en consola
+            if (!page.props.flash?.error) {
+                console.log('Venta procesada con éxito');
+                form.reset();
+                alert('Venta guardada correctamente');
+            }
+        },
+        onError: (errors) => {
+            console.error('Errores en el formulario:', errors);
+        }
+    });
 };
 </script>
 
