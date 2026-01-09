@@ -8,8 +8,12 @@ use App\Models\Payment;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Models\User;
+use App\Notifications\NewSaleNotification;
+use App\Notifications\PaymentPendingNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 
 class SaleController extends Controller
@@ -206,6 +210,24 @@ class SaleController extends Controller
             // Registrar el pago inicial si fue proporcionado
             if ($request->filled('payment_amount') && $validated['payment_amount'] > 0) {
                 $this->registerPayment($sale, $validated);
+            }
+
+            // Enviar notificación de nueva venta
+            $usersToNotify = User::permission('sales.view')
+                ->where('company_id', $sale->company_id)
+                ->get();
+                
+            Notification::send($usersToNotify, new NewSaleNotification($sale));
+
+            // Si hay saldo pendiente, notificar también
+            if ($sale->balance > 0) {
+                $accountants = User::role(['Contador', 'Gerente'])
+                    ->where('company_id', $sale->company_id)
+                    ->get();
+                    
+                if ($accountants->count() > 0) {
+                    Notification::send($accountants, new PaymentPendingNotification($sale));
+                }
             }
 
             DB::commit();

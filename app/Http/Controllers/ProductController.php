@@ -8,10 +8,13 @@ use App\Models\ProductStock;
 use App\Models\Warehouse;
 use App\Models\InventoryMovement;
 use App\Models\ActivityLog;
+use App\Models\User;
+use App\Notifications\LowStockNotification;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 class ProductController extends Controller
 {
@@ -198,6 +201,20 @@ class ProductController extends Controller
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
         ]);
+
+        // Verificar stock bajo y enviar notificación
+        $totalStock = $product->stock()->sum('quantity');
+        if ($totalStock <= $product->min_stock && $totalStock > 0) {
+            $managers = User::role(['Super Admin', 'Gerente'])
+                ->where('company_id', $product->company_id)
+                ->get();
+                
+            if ($managers->count() > 0) {
+                // Agregar temporalmente la propiedad stock al producto
+                $product->stock = $totalStock;
+                Notification::send($managers, new LowStockNotification($product));
+            }
+        }
 
         return redirect()->route('products.index')
             ->with('success', 'Producto actualizado exitosamente');
