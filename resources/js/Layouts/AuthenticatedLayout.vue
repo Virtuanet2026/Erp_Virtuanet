@@ -5,6 +5,7 @@ import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
+import NotificationCenter from '@/Components/NotificationCenter.vue';
 import { Link } from '@inertiajs/vue3';
 import Toast from 'primevue/toast';
 import { useTheme } from '@/composables/useTheme';
@@ -90,6 +91,9 @@ const { isDark, toggleTheme } = useTheme();
                         </div>
 
                         <div class="hidden sm:ms-6 sm:flex sm:items-center gap-3">
+                            <!-- Notification Center -->
+                            <NotificationCenter />
+                            
                             <!-- Theme Toggle -->
                             <button
                                 @click="toggleTheme"
