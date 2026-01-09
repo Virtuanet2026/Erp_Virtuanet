@@ -4,11 +4,24 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 class NotificationController extends Controller
 {
     /**
-     * Obtener todas las notificaciones del usuario
+     * Renderizar la página de notificaciones
+     */
+    public function indexPage()
+    {
+        $notifications = Auth::user()->notifications()->latest()->paginate(20);
+        
+        return Inertia::render('Notifications/Index', [
+            'notifications' => $notifications
+        ]);
+    }
+
+    /**
+     * Obtener todas las notificaciones del usuario (API)
      */
     public function index()
     {

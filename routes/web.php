@@ -112,7 +112,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Notificaciones
     Route::prefix('notifications')->name('notifications.')->group(function () {
-        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::get('/', [NotificationController::class, 'indexPage'])->name('page');
+        Route::get('/api', [NotificationController::class, 'index'])->name('index');
         Route::get('/unread', [NotificationController::class, 'unread'])->name('unread');
         Route::post('/{id}/read', [NotificationController::class, 'markAsRead'])->name('read');
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
