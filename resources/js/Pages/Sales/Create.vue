@@ -17,12 +17,16 @@ import { usePage } from '@inertiajs/vue3';
 
 const page = usePage();
 
-watch(() => page.props.flash?.error, (message) => {
-    if (message) {
-        alert(message); // Aquí aparecerá el texto de "Stock insuficiente"
-        page.props.flash.error = null;
+watch(() => page.props, (newProps) => {
+    // Esto nos dirá en consola TODO lo que llega del servidor
+    console.log("Datos recibidos del servidor:", newProps);
+
+    if (newProps.flash?.error) {
+        alert("🚨 " + newProps.flash.error);
+        // Limpiamos para evitar bucles
+        newProps.flash.error = null;
     }
-}, { immediate: true });
+}, { deep: true, immediate: true });
 
 const props = defineProps({
     customers: Array,
@@ -141,16 +145,15 @@ const submit = () => {
     form.post(route('sales.store'), {
         preserveScroll: true,
         onSuccess: () => {
-            // Verificamos si NO hay errores antes de limpiar y avisar
-            // Usamos "?" para evitar el error de "undefined" que viste en consola
-            if (!page.props.flash?.error) {
-                console.log('Venta procesada con éxito');
-                form.reset();
-                alert('Venta guardada correctamente');
-            }
+            // ELIMINAMOS EL ALERT DE AQUÍ.
+            // Si la venta es exitosa de verdad, Laravel nos enviará a otra página
+            // (como el listado de ventas o el detalle), por lo que este alert 
+            // ya no es necesario aquí.
+            console.log('Respuesta del servidor recibida.');
         },
         onError: (errors) => {
-            console.error('Errores en el formulario:', errors);
+            // Esto solo muestra errores de campos vacíos (ej: falta el cliente)
+            console.error('Errores de validación:', errors);
         }
     });
 };

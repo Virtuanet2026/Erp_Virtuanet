@@ -129,25 +129,25 @@ class SaleController extends Controller
             foreach ($validated['items'] as $item) {
                 
                 // 1. Buscamos el producto y calculamos su stock total en todas las bodegas
-    $product = Product::find($item['product_id']);
+                $product = Product::find($item['product_id']);
     
-    // Usamos sum() para asegurarnos de capturar el 0 real o la suma de existencias
-    $stockActual = ProductStock::where('product_id', $item['product_id'])->sum('quantity');
+                // Usamos sum() para asegurarnos de capturar el 0 real o la suma de existencias
+                $stockActual = ProductStock::where('product_id', $item['product_id'])->sum('quantity');
     
-    $cantidadPedida = floatval($item['quantity']);
-    $stockActual = floatval($stockActual);
+                $cantidadPedida = floatval($item['quantity']);
+                $stockActual = floatval($stockActual);
 
-    // Log de seguridad para que revises en el archivo laravel.log si gustas
-    \Log::info("Validando Stock: {$product->name} (ID: {$product->id}) - Disponible: {$stockActual} - Pedido: {$cantidadPedida}");
-    //dd(['Producto' => $product->name, 'Total_Encontrado' => $totalStock, 'Registros' => $stocks->toArray()]);
-    // --- EL CORAZÓN DEL BUG-001 ---
-    if ($stockActual < $cantidadPedida) {
-        // Al lanzar esta excepción, el flujo salta directamente al catch(), 
-        // hace rollback y envía este mensaje al alert de Vue.
-        throw new \Exception("¡STOCK INSUFICIENTE! El producto {$product->name} solo tiene {$stockActual} unidades disponibles y estás intentando vender {$cantidadPedida}.");
-    }
+                // Log de seguridad para que revises en el archivo laravel.log si gustas
+                \Log::info("Validando Stock: {$product->name} (ID: {$product->id}) - Disponible: {$stockActual} - Pedido: {$cantidadPedida}");
+                //dd(['Producto' => $product->name, 'Total_Encontrado' => $totalStock, 'Registros' => $stocks->toArray()]);
+                // --- EL CORAZÓN DEL BUG-001 ---
+                if ($stockActual < $cantidadPedida) {
+                    // Al lanzar esta excepción, el flujo salta directamente al catch(), 
+                    // hace rollback y envía este mensaje al alert de Vue.
+                    throw new \Exception("¡STOCK INSUFICIENTE! El producto {$product->name} solo tiene {$stockActual} unidades disponibles y estás intentando vender {$cantidadPedida}.");
+                }
     
-            
+             
 
                 // 4. Si pasó la validación, procedemos con los cálculos
                 $quantity = $item['quantity'];
@@ -213,15 +213,34 @@ class SaleController extends Controller
                 $itemData['sale_id'] = $sale->id;
                 SaleItem::create($itemData);
 
-                // Actualizar el stock del producto en inventario
-                $productStock = ProductStock::where('product_id', $itemData['product_id'])
-                    ->where('company_id', auth()->user()->company_id)
-                    ->first();
+                // ACTUALIZACIÓN DE INGENIERÍA:
+                // Buscamos el stock solo por product_id (que es como lo tienes en la DB)
+                $productStock = ProductStock::where('product_id', $itemData['product_id'])->first();
 
                 if ($productStock) {
+                    // 1. Guardamos el stock que había ANTES de la venta
+                    $stockAnterior = $productStock->quantity;
+    
+                    // 2. Realizamos el descuento físico
                     $productStock->decrement('quantity', $itemData['quantity']);
+    
+                    // 3. Calculamos el stock que queda DESPUÉS
+                    $stockNuevo = $productStock->quantity;
+
+                    // 4. Registramos el movimiento con TODOS los campos obligatorios
+                    \App\Models\InventoryMovement::create([
+                    'company_id' => auth()->user()->company_id,
+                    'product_id' => $itemData['product_id'],
+                    'warehouse_id' => $productStock->warehouse_id,
+                    'type' => 'salida',
+                    'quantity' => $itemData['quantity'],
+                    'previous_stock' => $stockAnterior, // ¡Campo vital!
+                    'new_stock' => $stockNuevo,      // ¡Campo vital!
+                    'reference' => 'Venta ' . $sale->sale_number,
+                    'user_id' => auth()->id(),
+                    ]);
                 }
-            }
+        }
 
             // Registrar el pago inicial si fue proporcionado
             if ($request->filled('payment_amount') && $validated['payment_amount'] > 0) {
@@ -235,20 +254,25 @@ class SaleController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            //dd("BLOQUEADO POR VALIDACIÓN: " . $e->getMessage());
-            return back()->with('error', 'Error al crear la venta: ' . $e->getMessage());
+    
+            // Usamos redirect()->back() asegurando que la sesión guarde el error
+            // Añadimos 'withErrors' para que Inertia sepa que la petición NO fue exitosa
+            return redirect()->back()
+                ->withInput()
+                ->with('error', $e->getMessage());
         }
+        
     }
-
+    
     public function show(Sale $sale)
     {
-        $sale->load(['customer', 'user', 'items.product', 'payments.user']);
+            $sale->load(['customer', 'user', 'items.product', 'payments.user']);
 
-        return Inertia::render('Sales/Show', [
+            return Inertia::render('Sales/Show', [
             'sale' => $sale,
-        ]);
+            ]);
     }
-
+   
     public function addPayment(Request $request, Sale $sale)
     {
         $validated = $request->validate([
