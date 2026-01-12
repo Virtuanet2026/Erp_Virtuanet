@@ -108,6 +108,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/profitability', [ReportController::class, 'profitability'])->name('profitability');
         Route::get('/accounts-receivable', [ReportController::class, 'accountsReceivable'])->name('accounts-receivable');
         Route::get('/accounts-payable', [ReportController::class, 'accountsPayable'])->name('accounts-payable');
+        Route::get('/sales/pdf', [ReportController::class, 'exportSalesPDF'])->name('sales.pdf');
+        Route::get('/purchases/pdf', [ReportController::class, 'exportPurchasesPDF'])->name('purchases.pdf');
+        Route::get('/inventory/pdf', [ReportController::class, 'exportInventoryPDF'])->name('inventory.pdf');
     });
 
     // Configuración

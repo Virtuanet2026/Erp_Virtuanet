@@ -69,6 +69,18 @@ const chartOptions = {
         }
     }
 };
+
+const exportPDF = () => {
+    // Construimos la URL con los mismos filtros que tienes aplicados actualmente
+    const params = new URLSearchParams({
+        date_from: props.filters.date_from || '',
+        date_to: props.filters.date_to || '',
+    }).toString();
+
+    // Abrimos en una nueva pestaña para que inicie la descarga
+    window.open(`/reports/sales/pdf?${params}`, '_blank');
+};
+
 </script>
 
 <template>
@@ -82,7 +94,7 @@ const chartOptions = {
                 </h2>
                 <div class="flex gap-2">
                     <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
-                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" />
+                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
         </template>

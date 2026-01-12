@@ -36,6 +36,18 @@ const formatCurrency = (value) => {
 const formatDate = (date) => {
     return new Date(date).toLocaleDateString('es-PE');
 };
+
+const exportPDF = () => {
+    // Preparamos los parámetros basándonos en los v-model de tus calendarios
+    const params = new URLSearchParams({
+        date_from: startDate.value ? new Date(startDate.value).toISOString().split('T')[0] : '',
+        date_to: endDate.value ? new Date(endDate.value).toISOString().split('T')[0] : '',
+    }).toString();
+
+    // Importante: Aquí apuntamos a la ruta de PURCHASES
+    window.open(`/reports/purchases/pdf?${params}`, '_blank');
+};
+
 </script>
 
 <template>
@@ -49,7 +61,7 @@ const formatDate = (date) => {
                 </h2>
                 <div class="flex gap-2">
                     <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
-                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" />
+                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
         </template>
