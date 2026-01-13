@@ -50,7 +50,7 @@ class InventoryController extends Controller
     public function adjust()
     {
         return Inertia::render('Inventory/Adjust', [
-            'products' => Product::with('stock.warehouse')
+            'products' => Product::with('stocks.warehouse')
                 ->where('company_id', Auth::user()->company_id)
                 ->where('track_stock', true)
                 ->get(),

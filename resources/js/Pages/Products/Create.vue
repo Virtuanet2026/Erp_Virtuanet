@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Form, Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
@@ -9,6 +9,7 @@ import Textarea from 'primevue/textarea';
 import InputNumber from 'primevue/inputnumber';
 import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
+import FormField from '@/Components/FormField.vue';
 
 const props = defineProps({
     categories: Array,
@@ -54,7 +55,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Nuevo Producto" />
+    <Head title="Nuevo Producto" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -63,7 +64,7 @@ const submit = () => {
                     Nuevo Producto
                 </h2>
                 <Link :href="route('products.index')">
-                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" />
+                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" ></Button>
                 </Link>
             </div>
         </template>
@@ -80,25 +81,24 @@ const submit = () => {
                             <template #content>
                                 <div class="space-y-6">
                                     <!-- Nombre -->
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            Nombre del Producto *
-                                        </label>
+                                    <FormField 
+                                        label="Nombre del Producto" 
+                                        :required="true" 
+                                        :error="form.errors.name"
+                                        helpText="Nombre comercial (ej: Manzana, tomate cherry)">   
                                         <InputText
                                             v-model="form.name"
                                             class="w-full"
-                                            :class="{ 'border-red-500': form.errors.name }"
+                                            :class="{ 'p-invalid': form.errors.name }"
                                         />
-                                        <span v-if="form.errors.name" class="text-red-500 text-sm">{{ form.errors.name }}</span>
-                                    </div>
-
+                                    </FormField>        
                                     <!-- Categoría y Estado -->
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                                 Categoría
-                                            </label>
-                                            <Dropdown
+                                            </label>                           
+                                            <Dropdown         
                                                 v-model="form.category_id"
                                                 :options="categories"
                                                 optionLabel="name"
@@ -106,9 +106,8 @@ const submit = () => {
                                                 placeholder="Seleccionar categoría"
                                                 class="w-full"
                                                 showClear
-                                            />
+                                            ></Dropdown>
                                         </div>
-
                                         <div>
                                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                                 Estado
@@ -119,34 +118,30 @@ const submit = () => {
                                             </div>
                                         </div>
                                     </div>
-
                                     <!-- SKU y Código de Barras -->
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                SKU (Código Único) *
-                                            </label>
+                                        <FormField 
+                                            label="SKU (Código Único)" 
+                                            :required="true" 
+                                            :error="form.errors.sku"
+                                            helpText="Identificador interno para control de inventario">
                                             <InputText
                                                 v-model="form.sku"
                                                 class="w-full"
-                                                :class="{ 'border-red-500': form.errors.sku }"
+                                                :class="{ 'p-invalid': form.errors.sku }"
                                             />
-                                            <span v-if="form.errors.sku" class="text-red-500 text-sm">{{ form.errors.sku }}</span>
-                                        </div>
-
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                Código de Barras
-                                            </label>
+                                        </FormField>    
+                                        <FormField 
+                                            label="Código de Barras" 
+                                            :error="form.errors.barcode"
+                                            helpText="Escanea el código del producto si tiene uno">
                                             <InputText
                                                 v-model="form.barcode"
                                                 class="w-full"
-                                                :class="{ 'border-red-500': form.errors.barcode }"
+                                                :class="{ 'p-invalid': form.errors.barcode }"
                                             />
-                                            <span v-if="form.errors.barcode" class="text-red-500 text-sm">{{ form.errors.barcode }}</span>
-                                        </div>
+                                        </FormField>
                                     </div>
-
                                     <!-- Descripción -->
                                     <div>
                                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -156,7 +151,7 @@ const submit = () => {
                                             v-model="form.description"
                                             rows="3"
                                             class="w-full"
-                                        />
+                                        ></Textarea>
                                     </div>
                                 </div>
                             </template>
@@ -169,48 +164,51 @@ const submit = () => {
                             </template>
                             <template #content>
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            Precio de Costo *
-                                        </label>
+
+                                    <FormField 
+                                        label="Precio de Costo" 
+                                        :required="true" 
+                                        :error="form.errors.cost_price"
+                                        helpText="Lo que pagaste por el producto">
                                         <InputNumber
                                             v-model="form.cost_price"
                                             mode="currency"
                                             currency="CLP"
                                             locale="es-CL"
                                             class="w-full"
-                                            :class="{ 'border-red-500': form.errors.cost_price }"
+                                            :class="{ 'p-invalid': form.errors.cost_price }"
                                         />
-                                        <span v-if="form.errors.cost_price" class="text-red-500 text-sm">{{ form.errors.cost_price }}</span>
-                                    </div>
+                                    </FormField>
 
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            Precio de Venta *
-                                        </label>
+                                    <FormField 
+                                        label="Precio de Venta *" 
+                                        :required="true" 
+                                        :error="form.errors.sale_price"
+                                        helpText="Precio al que venderás el producto">
                                         <InputNumber
                                             v-model="form.sale_price"
                                             mode="currency"
                                             currency="CLP"
                                             locale="es-CL"
                                             class="w-full"
-                                            :class="{ 'border-red-500': form.errors.sale_price }"
+                                            :class="{ 'p-invalid': form.errors.sale_price }"
                                         />
-                                        <span v-if="form.errors.sale_price" class="text-red-500 text-sm">{{ form.errors.sale_price }}</span>
-                                    </div>
+                                    </FormField>
 
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            Precio Mayorista
-                                        </label>
+                                    <FormField 
+                                        label="Precio Mayorista"
+                                        :error="form.errors.wholesale_price"
+                                        helpText="Precio especial para compras por volumen">
                                         <InputNumber
                                             v-model="form.wholesale_price"
                                             mode="currency"
                                             currency="CLP"
                                             locale="es-CL"
                                             class="w-full"
+                                            :class="{ 'p-invalid': form.errors.wholesale_price }"
                                         />
-                                    </div>
+                                    </FormField>
+
                                 </div>
                             </template>
                         </Card>
@@ -221,73 +219,77 @@ const submit = () => {
                                 <h3 class="text-lg font-semibold dark:text-white">Control de Inventario</h3>
                             </template>
                             <template #content>
-                                <div class="space-y-6">
+                                <div class="space-y-6">                       
                                     <!-- Track Stock y Unidad -->
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                Unidad de Medida *
-                                            </label>
+                                        <FormField 
+                                            label="Unidad de Medida" 
+                                            :required="true" 
+                                            :error="form.errors.unit"
+                                            helpText="Unidad en la que se maneja el producto (ej: kg, litro, unidad)">                                                                                       
                                             <Dropdown
                                                 v-model="form.unit"
                                                 :options="unitOptions"
                                                 optionLabel="label"
                                                 optionValue="value"
+                                                placeholder="Seleccionar unidad"
                                                 class="w-full"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                Opciones
-                                            </label>
+                                                :class="{ 'p-invalid': form.errors.unit }"
+                                            ></Dropdown>
+                                        </FormField>
+                                        <FormField label="Configuración de Stock">
                                             <div class="flex items-center h-10">
-                                                <Checkbox v-model="form.track_stock" :binary="true" inputId="track_stock" />
-                                                <label for="track_stock" class="ml-2 dark:text-gray-300">Controlar inventario</label>
+                                                <Checkbox v-model="form.track_stock" :binary="true" inputId="track_stock"/>
+                                                <label for="track_stock" class="ml-2 dark:text-gray-300 cursor-pointer">
+                                                    Controlar inventario automáticamente
+                                                </label>
                                             </div>
-                                        </div>
+                                        </FormField>
                                     </div>
-
                                     <!-- Stock Mínimo y Máximo -->
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                Stock Mínimo *
-                                            </label>
+                                        <FormField 
+                                            label="Stock Mínimo" 
+                                            :required="true" 
+                                            :error="form.errors.min_stock"
+                                            helpText="Nivel de alerta para reposición">
                                             <InputNumber
                                                 v-model="form.min_stock"
                                                 class="w-full"
                                                 :min="0"
+                                                :class="{ 'p-invalid': form.errors.min_stock }"
                                             />
-                                        </div>
-
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                Stock Máximo
-                                            </label>
+                                        </FormField>
+                                        
+                                        <FormField 
+                                            label="Stock Máximo"  
+                                            :error="form.errors.max_stock"
+                                            helpText="Nivel máximo de stock">
                                             <InputNumber
                                                 v-model="form.max_stock"
                                                 class="w-full"
                                                 :min="0"
+                                                :class="{ 'p-invalid': form.errors.max_stock }"
                                             />
-                                        </div>
+                                        </FormField>               
                                     </div>
 
                                     <!-- Stock Inicial por Almacén -->
-                                    <div v-if="form.track_stock && warehouses.length > 0">
-                                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                                    <div v-if="form.track_stock && warehouses.length > 0" class="bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                                        <h4 class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-4 flex items-center gap-2">
+                                            <i class="pi pi-building"></i>
                                             Stock Inicial por Almacén
-                                        </label>
+                                        </h4>
                                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div v-for="warehouse in warehouses" :key="warehouse.id">
-                                                <label class="block text-sm text-gray-600 dark:text-gray-400 mb-1">
-                                                    {{ warehouse.name }}
-                                                </label>
-                                                <InputNumber
-                                                    v-model="form.initial_stock[warehouse.id]"
-                                                    class="w-full"
-                                                    :min="0"
-                                                />
+                                                <FormField :label="warehouse.name">
+                                                    <InputNumber
+                                                        v-model="form.initial_stock[warehouse.id]"
+                                                        class="w-full"
+                                                        :min="0"
+                                                        placeholder="Cantidad"
+                                                    />
+                                                </FormField>
                                             </div>
                                         </div>
                                     </div>
@@ -298,16 +300,25 @@ const submit = () => {
                         <!-- Botones -->
                         <Card>
                             <template #content>
-                                <div class="flex justify-end gap-2">
+                                <div class="flex justify-end gap-3 mt-4">
                                     <Link :href="route('products.index')">
-                                        <Button label="Cancelar" severity="secondary" />
+                                        <Button 
+                                            label="Cancelar" 
+                                            icon="pi pi-times"
+                                            severity="danger" 
+                                            text 
+                                            :disabled="form.processing" 
+                                        ></Button>
                                     </Link>
+
                                     <Button
                                         label="Guardar Producto"
-                                        icon="pi pi-save"
+                                        icon="pi pi-check"
+                                        severity="success"
                                         type="submit"
                                         :loading="form.processing"
-                                    />
+                                        :disabled="form.processing"
+                                    ></Button>
                                 </div>
                             </template>
                         </Card>

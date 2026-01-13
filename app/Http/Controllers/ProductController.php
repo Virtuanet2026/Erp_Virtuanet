@@ -17,7 +17,7 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::with(['category', 'stock.warehouse'])
+        $query = Product::with(['category', 'stocks.warehouse'])
             ->when(Auth::user()->company_id, function ($q) {
                 $q->where('company_id', Auth::user()->company_id);
             });
@@ -42,7 +42,7 @@ class ProductController extends Controller
         }
         // Solo filtrar por stock bajo si el usuario activó explícitamente el filtro
         if ($request->boolean('low_stock')) {
-            $query->whereHas('stock', function ($q) {
+            $query->whereHas('stocks', function ($q) {
                 $q->select('product_id')
                 ->groupBy('product_id')
                 ->havingRaw('SUM(quantity) <= products.min_stock');
@@ -53,7 +53,7 @@ class ProductController extends Controller
 
         // Calcular y agregar el stock total de todos los almacenes
         $products->getCollection()->transform(function ($product) {
-            $product->total_stock = $product->stock->sum('quantity');
+            $product->total_stock = $product->stocks->sum('quantity');
             return $product;
         });
 
@@ -65,7 +65,7 @@ class ProductController extends Controller
                 'total' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->count(),
                 'active' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->where('is_active', true)->count(),
                 'low_stock' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))
-                    ->whereHas('stock', function ($q) {
+                    ->whereHas('stocks', function ($q) {
                         $q->select('product_id')
                           ->groupBy('product_id')
                           ->havingRaw('SUM(quantity) <= products.min_stock');
@@ -147,19 +147,19 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        $product->load(['category', 'stock.warehouse', 'movements' => function ($q) {
+        $product->load(['category', 'stocks.warehouse', 'movements' => function ($q) {
             $q->with(['user', 'warehouse'])->latest()->limit(20);
         }]);
 
         return Inertia::render('Products/Show', [
             'product' => $product,
-            'total_stock' => $product->stock->sum('quantity'),
+            'total_stocks' => $product->stock->sum('quantity'),
         ]);
     }
 
     public function edit(Product $product)
     {
-        $product->load('stock');
+        $product->load('stocks');
 
         return Inertia::render('Products/Edit', [
             'product' => $product,

@@ -13,6 +13,8 @@ import 'primeicons/primeicons.css';
 import ConfirmationService from 'primevue/confirmationservice';
 import ToastService from 'primevue/toastservice';
 import Toast from 'primevue/toast';
+// NUEVO: Importar la directiva Tooltip
+import Tooltip from 'primevue/tooltip'; 
 
 // Configuración de ApexCharts
 import VueApexCharts from 'vue3-apexcharts';
@@ -41,6 +43,8 @@ createInertiaApp({
             .use(ConfirmationService)
             .use(ToastService)
             .use(VueApexCharts)
+            // NUEVO: Registrar la directiva globalmente
+            .directive('tooltip', Tooltip) 
             .component('Toast', Toast)
             .mount(el);
     },
