@@ -106,8 +106,15 @@ const formatCurrency = (value) => {
     }).format(value);
 };
 
-const formatDate = (value) => {
-    return new Date(value).toLocaleDateString('es-PE');
+const formatDateLiteral = (dateString) => {
+    if (!dateString) return '';
+    
+    // Si la fecha viene como "2026-01-14 00:00:00" o solo "2026-01-14"
+    // la dividimos para tomar solo los componentes numéricos
+    const [year, month, day] = dateString.split('T')[0].split('-');
+    
+    // Retornamos el formato chileno DD/MM/YYYY sin pasar por el objeto Date de JS
+    return `${day}/${month}/${year}`;
 };
 </script>
 
@@ -253,7 +260,7 @@ const formatDate = (value) => {
                             <Column field="customer.name" header="Cliente" sortable />
                             <Column field="sale_date" header="Fecha" sortable>
                                 <template #body="slotProps">
-                                    {{ formatDate(slotProps.data.sale_date) }}
+                                    {{ formatDateLiteral(slotProps.data.sale_date) }}
                                 </template>
                             </Column>
                             <Column field="total" header="Total" sortable>

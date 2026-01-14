@@ -14,6 +14,7 @@ import Column from 'primevue/column';
 import AutoComplete from 'primevue/autocomplete';
 import axios from 'axios';
 import { usePage } from '@inertiajs/vue3';
+import FormField from '@/Components/FormField.vue';
 
 const page = usePage();
 
@@ -30,6 +31,9 @@ watch(() => page.props, (newProps) => {
 
 const props = defineProps({
     customers: Array,
+    products: Array,      
+    documentTypes: Array,
+    paymentMethods: Array
 });
 
 const form = useForm({
@@ -68,15 +72,23 @@ const paymentMethods = [
 ];
 
 // Búsqueda de productos
-const searchProducts = async (event) => {
-    try {
-        const response = await axios.get(route('products.search'), {
-            params: { query: event.query }
-        });
-        productSuggestions.value = response.data;
-    } catch (error) {
-        console.error('Error al buscar productos:', error);
+const searchProducts = (event) => {
+    // Si props.products no existe, el buscador morirá siempre
+    if (!props.products || props.products.length === 0) {
+        console.error("DEBUG: La lista de productos llegó vacía desde Laravel");
+        productSuggestions.value = [];
+        return;
     }
+
+    const query = event.query.toLowerCase().trim();
+    
+    productSuggestions.value = props.products.filter((product) => {
+        // Buscamos en el nombre y manejamos si el SKU es nulo
+        const nameMatch = product.name.toLowerCase().includes(query);
+        const skuMatch = product.sku ? product.sku.toLowerCase().includes(query) : false;
+        
+        return nameMatch || skuMatch;
+    });
 };
 
 const onProductSelect = (event) => {
@@ -85,31 +97,40 @@ const onProductSelect = (event) => {
 };
 
 const addItem = () => {
-    // Si no hay producto seleccionado, no hace nada
-    if (!selectedProduct.value) return;
+    // 1. Verificamos que realmente haya un objeto seleccionado
+    if (!selectedProduct.value || typeof selectedProduct.value !== 'object') {
+        console.error("No hay un objeto de producto válido seleccionado");
+        return;
+    }
 
-    const discountAmount = unitPrice.value * quantity.value * (discountPercentage.value / 100);
-    const subtotalValue = (unitPrice.value * quantity.value) - discountAmount;
+    // 2. Cálculos de precios (Asegúrate de usar los nombres de tu objeto: sale_price)
+    const price = unitPrice.value || 0;
+    const qty = quantity.value || 0;
+    const discPercent = discountPercentage.value || 0;
+    
+    const discountAmount = price * qty * (discPercent / 100);
+    const subtotalValue = (price * qty) - discountAmount;
 
-    // IMPORTANTE: Asegúrate de que los nombres aquí coincidan con los de tu <DataTable>
+    // 3. Creamos el nuevo item con los nombres que espera tu <DataTable>
     const newItem = {
         product_id: selectedProduct.value.id,
-        product_name: selectedProduct.value.name, // Verifica que sea .name y no .product_name
-        product_sku: selectedProduct.value.sku,   // Verifica que sea .sku y no .product_sku
-        quantity: quantity.value,
-        unit_price: unitPrice.value,
-        discount_percentage: discountPercentage.value,
+        product_name: selectedProduct.value.name,
+        product_sku: selectedProduct.value.sku,
+        quantity: qty,
+        unit_price: price,
+        discount_percentage: discPercent,
         discount_amount: discountAmount,
         subtotal: subtotalValue,
     };
 
-    // Usar spread operator para asegurar la reactividad en Vue 3
+    // 4. Insertar en la tabla usando el operador spread para asegurar la reactividad
     form.items = [...form.items, newItem];
 
-    // Limpiamos los campos para el siguiente producto
+    // 5. Limpiar campos para la siguiente entrada
     selectedProduct.value = null;
     quantity.value = 1;
     unitPrice.value = 0;
+    discountPercentage.value = 0;
 };
 
 const removeItem = (index) => {
@@ -142,327 +163,252 @@ const formatCurrency = (value) => {
 };
 
 const submit = () => {
-    form.post(route('sales.store'), {
+    if (form.items.length === 0) {
+        alert("Debe agregar al menos un producto");
+        return;
+    }
+
+    form.transform((data) => {
+        // Esta función extrae los números exactos que el usuario ve en el input
+        const forceExactDate = (dateValue) => {
+            if (!dateValue) return null;
+            const d = new Date(dateValue);
+            
+            // Usamos los métodos 'getUTC...' para obtener el valor puro
+            // o simplemente manipulamos el objeto Date para que no pierda el día
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            
+            return `${year}-${month}-${day}`; // Retorna "2026-01-14" exacto
+        };
+
+        return {
+            ...data,
+            sale_date: forceExactDate(data.sale_date),
+            due_date: forceExactDate(data.due_date),
+        };
+    }).post(route('sales.store'), {
         preserveScroll: true,
         onSuccess: () => {
-            // ELIMINAMOS EL ALERT DE AQUÍ.
-            // Si la venta es exitosa de verdad, Laravel nos enviará a otra página
-            // (como el listado de ventas o el detalle), por lo que este alert 
-            // ya no es necesario aquí.
-            console.log('Respuesta del servidor recibida.');
+            console.log("Venta guardada con éxito el día seleccionado");
         },
-        onError: (errors) => {
-            // Esto solo muestra errores de campos vacíos (ej: falta el cliente)
-            console.error('Errores de validación:', errors);
+        onFinish: () => {
+            form.processing = false;
         }
     });
 };
+
 </script>
 
 <template>
-    <Head title="Nueva Venta" />
+    <Head title="Nueva Venta" ></Head>
 
     <AuthenticatedLayout>
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                <div class="mb-6">
-                    <h2 class="text-3xl font-bold text-gray-800">Nueva Venta</h2>
+                <div class="mb-6 flex justify-between items-center">
+                    <h2 class="text-3xl font-bold text-gray-800 dark:text-white">Nueva Venta</h2>
+                    <Link :href="route('sales.index')">
+                        <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" text></Button>
+                    </Link>
                 </div>
 
                 <form @submit.prevent="submit">
-                    <!-- Información General -->
                     <Card class="mb-6">
                         <template #title>
-                            <div class="text-lg font-semibold">Información General</div>
+                            <h3 class="text-lg font-semibold dark:text-white">Información General</h3>
                         </template>
                         <template #content>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Cliente *</label>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <FormField 
+                                    label="Cliente" 
+                                    :required="true" 
+                                    :error="form.errors.customer_id"
+                                    class="md:col-span-2">
                                     <Dropdown
                                         v-model="form.customer_id"
                                         :options="customers"
                                         optionLabel="name"
                                         optionValue="id"
                                         placeholder="Seleccione un cliente"
-                                        class="w-full"
-                                        :class="{ 'border-red-500': form.errors.customer_id }"
                                         filter
-                                    />
-                                    <p v-if="form.errors.customer_id" class="mt-1 text-sm text-red-600">{{ form.errors.customer_id }}</p>
-                                </div>
+                                        class="w-full"
+                                        :class="{ 'p-invalid': form.errors.customer_id }"
+                                    ></Dropdown>
+                                </FormField>
 
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Tipo de Documento *</label>
+                                <FormField label="Tipo de Documento" :required="true">
                                     <Dropdown
                                         v-model="form.document_type"
                                         :options="documentTypes"
                                         optionLabel="label"
                                         optionValue="value"
-                                        placeholder="Tipo"
                                         class="w-full"
-                                    />
-                                </div>
+                                    ></Dropdown>
+                                </FormField>
 
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de Venta *</label>
+                                <FormField label="Fecha de Venta" :required="true">
                                     <Calendar
                                         v-model="form.sale_date"
                                         dateFormat="dd/mm/yy"
                                         class="w-full"
-                                        showIcon
-                                    />
-                                </div>
-
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de Vencimiento</label>
-                                    <Calendar
-                                        v-model="form.due_date"
-                                        dateFormat="dd/mm/yy"
-                                        class="w-full"
-                                        showIcon
-                                    />
-                                </div>
+                                        :showIcon="true"
+                                        :manualInput="false"
+                                    ></Calendar>
+                                </FormField>
                             </div>
                         </template>
                     </Card>
 
-                    <!-- Productos -->
                     <Card class="mb-6">
                         <template #title>
-                            <div class="text-lg font-semibold">Productos</div>
+                            <h3 class="text-lg font-semibold dark:text-white">Productos de la Venta</h3>
                         </template>
                         <template #content>
-                            <!-- Búsqueda y Agregar Producto -->
-                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-4 pb-4 border-b">
-                                <div class="md:col-span-4">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Buscar Producto</label>
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6 items-end">
+                                <FormField label="Buscar Producto" class="md:col-span-4" helpText="Busque por nombre o SKU">
                                     <AutoComplete 
                                         v-model="selectedProduct" 
                                         :suggestions="productSuggestions" 
                                         @complete="searchProducts" 
                                         @item-select="onProductSelect"
                                         optionLabel="name" 
+                                        dataKey="id"
+                                        :minLength="1"
                                         placeholder="Escribe para buscar..."
-                                        forceSelection
+                                        class="w-full"
+                                        appendTo="body" 
                                     >
                                         <template #option="slotProps">
-                                            <div class="flex align-items-center">
-                                                <div>{{ slotProps.option.name }} ({{ slotProps.option.sku }})</div>
+                                            <div class="flex flex-col">
+                                                <span class="font-bold">{{ slotProps.option.name }}</span>
+                                                <span class="text-xs opacity-60">SKU: {{ slotProps.option.sku }}</span>
                                             </div>
                                         </template>
                                     </AutoComplete>
-                                </div>
+                                </FormField>
+
+                                <FormField label="Cantidad" class="md:col-span-2">
+                                    <InputNumber v-model="quantity" :min="0.01" :minFractionDigits="2" class="w-full"></InputNumber>
+                                </FormField>
+
+                                <FormField label="Precio Unit." class="md:col-span-2" helpText="Precio de venta actual">
+                                    <InputNumber v-model="unitPrice" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
+                                </FormField>
+
+                                <FormField label="Desc. %" class="md:col-span-2">
+                                    <InputNumber v-model="discountPercentage" suffix="%" :min="0" :max="100" class="w-full"></InputNumber>
+                                </FormField>
 
                                 <div class="md:col-span-2">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Cantidad</label>
-                                    <InputNumber
-                                        v-model="quantity"
-                                        :min="0.01"
-                                        :minFractionDigits="2"
-                                        class="w-full"
-                                    />
-                                </div>
-
-                                <div class="md:col-span-2">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Precio Unit.</label>
-                                    <InputNumber
-                                        v-model="unitPrice"
-                                        mode="currency"
-                                        currency="CLP"
-                                        locale="es-CL"
-                                        :min="0"
-                                        class="w-full"
-                                    />
-                                </div>
-
-                                <div class="md:col-span-2">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Desc. %</label>
-                                    <InputNumber
-                                        v-model="discountPercentage"
-                                        :min="0"
-                                        :max="100"
-                                        suffix="%"
-                                        class="w-full"
-                                    />
-                                </div>
-
-                                <div class="md:col-span-2 flex items-end">
                                     <Button
-                                        label="Agregar"
+                                        label="Añadir"
                                         icon="pi pi-plus"
-                                        @click="addItem"
+                                        @click="addItem" 
                                         type="button"
                                         class="w-full"
+                                        severity="success"
                                         :disabled="!selectedProduct"
-                                    />
+                                    ></Button>
                                 </div>
                             </div>
 
-                            <!-- Tabla de Items -->
-                            <DataTable :value="form.items" responsiveLayout="scroll">
-                                <Column field="product_name" header="Producto" />
-                                <Column field="product_sku" header="SKU" />
-                                <Column field="quantity" header="Cantidad">
-                                    <template #body="slotProps">
-                                        {{ slotProps.data.quantity.toFixed(2) }}
-                                    </template>
-                                </Column>
-                                <Column field="unit_price" header="Precio Unit.">
-                                    <template #body="slotProps">
-                                        {{ formatCurrency(slotProps.data.unit_price) }}
-                                    </template>
-                                </Column>
-                                <Column field="discount_percentage" header="Desc. %">
-                                    <template #body="slotProps">
-                                        {{ slotProps.data.discount_percentage }}%
-                                    </template>
-                                </Column>
-                                <Column field="subtotal" header="Subtotal">
-                                    <template #body="slotProps">
-                                        {{ formatCurrency(slotProps.data.subtotal) }}
-                                    </template>
-                                </Column>
-                                <Column header="Acciones">
-                                    <template #body="slotProps">
-                                        <Button
-                                            icon="pi pi-trash"
-                                            severity="danger"
-                                            text
-                                            @click="removeItem(slotProps.index)"
-                                        />
-                                    </template>
-                                </Column>
-                            </DataTable>
-
-                            <p v-if="form.errors.items" class="mt-2 text-sm text-red-600">{{ form.errors.items }}</p>
-                        </template>
-                    </Card>
-
-                    <!-- Totales y Pago -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <!-- Notas -->
-                        <Card>
-                            <template #title>
-                                <div class="text-lg font-semibold">Información Adicional</div>
-                            </template>
-                            <template #content>
-                                <div class="mb-4">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Notas</label>
-                                    <Textarea
-                                        v-model="form.notes"
-                                        rows="4"
-                                        class="w-full"
-                                        placeholder="Notas adicionales..."
-                                    />
+                            <div class="border-t dark:border-gray-700 pt-4">
+                                <DataTable :value="form.items" responsiveLayout="scroll" class="p-datatable-sm">
+                                    <Column field="product_name" header="Producto"></Column>
+                                    <Column field="product_sku" header="SKU"></Column>
+                                    <Column field="quantity" header="Cant.">
+                                        <template #body="slotProps">
+                                            {{ slotProps.data.quantity.toFixed(2) }}
+                                        </template>
+                                    </Column>
+                                    <Column field="unit_price" header="Precio">
+                                        <template #body="slotProps">
+                                            {{ formatCurrency(slotProps.data.unit_price) }}
+                                        </template>
+                                    </Column>
+                                    <Column field="subtotal" header="Subtotal">
+                                        <template #body="slotProps">
+                                            <span class="font-bold text-gray-900 dark:text-white">
+                                                {{ formatCurrency(slotProps.data.subtotal) }}
+                                            </span>
+                                        </template>
+                                    </Column>
+                                    <Column header="Acciones">
+                                        <template #body="slotProps">
+                                            <Button 
+                                                icon="pi pi-trash" 
+                                                severity="danger" 
+                                                text 
+                                                @click="removeItem(slotProps.index)" 
+                                            ></Button>
+                                        </template>
+                                    </Column>
+                                </DataTable>
+                                
+                                <div v-if="form.items.length === 0" class="text-center py-8 text-gray-500 bg-gray-50 dark:bg-gray-800/50 rounded-lg mt-2 border-2 border-dashed dark:border-gray-700">
+                                    No hay productos añadidos a la venta
                                 </div>
+                                <FormField :error="form.errors.items" class="mt-2"></FormField>
+                            </div>
+                        </template>
+                     </Card>
 
-                                <div>
-                                    <h3 class="font-semibold mb-3">Pago Inicial (Opcional)</h3>
-                                    <div class="space-y-3">
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-2">Método de Pago</label>
-                                            <Dropdown
-                                                v-model="form.payment_method"
-                                                :options="paymentMethods"
-                                                optionLabel="label"
-                                                optionValue="value"
-                                                placeholder="Seleccione método"
-                                                class="w-full"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-2">Monto</label>
-                                            <InputNumber
-                                                v-model="form.payment_amount"
-                                                mode="currency"
-                                                currency="CLP"
-                                                locale="es-CL"
-                                                :min="0"
-                                                class="w-full"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label class="block text-sm font-medium text-gray-700 mb-2">Referencia</label>
-                                            <InputText
-                                                v-model="form.payment_reference"
-                                                placeholder="N° de operación, etc."
-                                                class="w-full"
-                                            />
-                                        </div>
-                                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <Card>
+                            <template #title><h3 class="text-md font-semibold dark:text-white">Pago y Notas</h3></template>
+                            <template #content class="space-y-4">
+                                <FormField label="Método de Pago">
+                                    <Dropdown v-model="form.payment_method" :options="paymentMethods" optionLabel="label" optionValue="value" class="w-full"></Dropdown>
+                                </FormField>
+                                <div class="grid grid-cols-2 gap-4 mt-4">
+                                    <FormField label="Monto inicial">
+                                        <InputNumber v-model="form.payment_amount" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
+                                    </FormField>
+                                    <FormField label="Referencia Pago">
+                                        <InputText v-model="form.payment_reference" placeholder="N° Op." class="w-full"></InputText>
+                                    </FormField>
+                                </div>
+                                <div class="mt-4">
+                                    <FormField label="Notas adicionales">
+                                        <Textarea v-model="form.notes" rows="3" class="w-full"></Textarea>
+                                    </FormField>
                                 </div>
                             </template>
                         </Card>
 
-                        <!-- Totales -->
                         <Card>
-                            <template #title>
-                                <div class="text-lg font-semibold">Totales</div>
-                            </template>
+                            <template #title><h3 class="text-md font-semibold dark:text-white">Resumen de Venta</h3></template>
                             <template #content>
-                                <div class="space-y-3">
-                                    <div class="flex justify-between text-gray-700">
-                                        <span>Subtotal:</span>
-                                        <span class="font-semibold">{{ formatCurrency(subtotal) }}</span>
+                                <div class="space-y-4">
+                                    <div class="flex justify-between">
+                                        <span>Subtotal</span>
+                                        <span class="font-bold">{{ formatCurrency(subtotal) }}</span>
                                     </div>
-
                                     <div class="flex justify-between items-center">
-                                        <label class="text-sm text-gray-700">Descuento General:</label>
-                                        <InputNumber
-                                            v-model="form.discount_amount"
-                                            mode="currency"
-                                            currency="CLP"
-                                            locale="es-CL"
-                                            :min="0"
-                                            class="w-40"
-                                        />
+                                        <span>Descuento General</span>
+                                        <InputNumber v-model="form.discount_amount" mode="currency" currency="CLP" locale="es-CL" class="w-40"></InputNumber>
                                     </div>
-
                                     <div class="flex justify-between items-center">
-                                        <label class="text-sm text-gray-700">Tasa de Impuesto (%):</label>
-                                        <InputNumber
-                                            v-model="form.tax_rate"
-                                            :min="0"
-                                            :max="100"
-                                            suffix="%"
-                                            class="w-32"
-                                        />
+                                        <span>Impuesto (%)</span>
+                                        <InputNumber v-model="form.tax_rate" suffix="%" class="w-24"></InputNumber>
                                     </div>
-
-                                    <div class="flex justify-between text-gray-700">
-                                        <span>IGV ({{ form.tax_rate }}%):</span>
-                                        <span class="font-semibold">{{ formatCurrency(taxAmount) }}</span>
-                                    </div>
-
-                                    <div class="flex justify-between text-xl font-bold text-gray-900 pt-3 border-t-2">
-                                        <span>Total:</span>
-                                        <span class="text-blue-600">{{ formatCurrency(total) }}</span>
+                                    <div class="flex justify-between text-xl font-bold pt-4 border-t dark:border-gray-700">
+                                        <span>TOTAL</span>
+                                        <span class="text-blue-600 dark:text-blue-400">{{ formatCurrency(total) }}</span>
                                     </div>
                                 </div>
                             </template>
                         </Card>
                     </div>
 
-                    <!-- Botones -->
                     <div class="flex justify-end gap-3">
-                        <Button
-                            label="Cancelar"
-                            severity="secondary"
-                            outlined
-                            @click="router.visit(route('sales.index'))"
-                            type="button"
-                        />
-                        <Button
-                            label="Guardar Venta"
-                            icon="pi pi-check"
-                            :loading="form.processing"
-                            :disabled="form.items.length === 0"
-                            type="submit"
-                        />
+                        <Button label="Guardar Venta" icon="pi pi-check" severity="success" size="large" :loading="form.processing" :disabled="form.items.length === 0" type="submit"></Button>
                     </div>
                 </form>
             </div>
         </div>
     </AuthenticatedLayout>
 </template>
+

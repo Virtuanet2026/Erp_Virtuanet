@@ -78,16 +78,27 @@ class SaleController extends Controller
     }
 
     public function create()
-    {
-        $customers = Customer::where('company_id', auth()->user()->company_id)
-            ->where('is_active', true)
-            ->select('id', 'name', 'document_type', 'document_number', 'email')
-            ->get();
-
-        return Inertia::render('Sales/Create', [
-            'customers' => $customers,
-        ]);
-    }
+{
+    return Inertia::render('Sales/Create', [
+        // Usamos el modelo Customer
+        'customers' => \App\Models\Customer::where('company_id', auth()->user()->company_id)->get(),
+        
+        // Usamos el modelo Product y enviamos la variable 'products' que faltaba
+        'products' => \App\Models\Product::where('company_id', auth()->user()->company_id)
+            ->where('track_stock', true)
+            ->get(),
+            
+        // Asegúrate de que estas variables tengan datos reales o arreglos simples
+        'documentTypes' => [
+            ['label' => 'Boleta', 'value' => 'boleta'],
+            ['label' => 'Factura', 'value' => 'factura']
+        ],
+        'paymentMethods' => [
+            ['label' => 'Efectivo', 'value' => 'cash'],
+            ['label' => 'Transferencia', 'value' => 'transfer']
+        ]
+    ]);
+}
 
     public function store(Request $request)
     {
