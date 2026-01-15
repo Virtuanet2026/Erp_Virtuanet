@@ -9,6 +9,7 @@ import Textarea from 'primevue/textarea';
 import InputNumber from 'primevue/inputnumber';
 import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
 
 const props = defineProps({
     customer: Object,
@@ -305,6 +306,7 @@ const submit = () => {
                                     icon="pi pi-save"
                                     type="submit"
                                     :loading="form.processing"
+                                    :disabled="form.processing"
                                 />
                             </div>
                         </template>
@@ -312,5 +314,10 @@ const submit = () => {
                 </form>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Guardando cliente..." 
+        />
     </AuthenticatedLayout>
 </template>

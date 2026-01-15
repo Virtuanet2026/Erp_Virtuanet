@@ -7,6 +7,7 @@ import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import Button from 'primevue/button';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
 
 const props = defineProps({
     products: Array,
@@ -159,6 +160,7 @@ const submit = () => {
                                     icon="pi pi-arrow-right-arrow-left"
                                     type="submit"
                                     :loading="form.processing"
+                                    :disabled="form.processing"
                                 />
                             </div>
                         </template>
@@ -166,5 +168,10 @@ const submit = () => {
                 </form>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Actualizando niveles de stock..." 
+        />
     </AuthenticatedLayout>
 </template>

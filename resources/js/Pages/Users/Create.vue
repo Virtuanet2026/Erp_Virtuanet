@@ -32,7 +32,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Crear Usuario" />
+    <Head title="Crear Usuario" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -41,7 +41,7 @@ const submit = () => {
                     Crear Nuevo Usuario
                 </h2>
                 <Link :href="route('users.index')">
-                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" />
+                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" ></Button>
                 </Link>
             </div>
         </template>
@@ -62,6 +62,7 @@ const submit = () => {
                                     placeholder="Ingrese el nombre completo"
                                     class="w-full"
                                     :class="{ 'p-invalid': form.errors.name }"
+                                    :disabled="form.processing"
                                 />
                                 <small v-if="form.errors.name" class="text-red-600 mt-1">
                                     {{ form.errors.name }}
@@ -80,6 +81,7 @@ const submit = () => {
                                     placeholder="correo@ejemplo.com"
                                     class="w-full"
                                     :class="{ 'p-invalid': form.errors.email }"
+                                    :disabled="form.processing"
                                 />
                                 <small v-if="form.errors.email" class="text-red-600 mt-1">
                                     {{ form.errors.email }}
@@ -97,6 +99,7 @@ const submit = () => {
                                     placeholder="Ingrese el teléfono"
                                     class="w-full"
                                     :class="{ 'p-invalid': form.errors.phone }"
+                                    :disabled="form.processing"
                                 />
                                 <small v-if="form.errors.phone" class="text-red-600 mt-1">
                                     {{ form.errors.phone }}
@@ -116,7 +119,8 @@ const submit = () => {
                                     placeholder="Seleccione un rol"
                                     class="w-full"
                                     :class="{ 'p-invalid': form.errors.role }"
-                                />
+                                    :disabled="form.processing"
+                                ></Dropdown>
                                 <small v-if="form.errors.role" class="text-red-600 mt-1">
                                     {{ form.errors.role }}
                                 </small>
@@ -170,19 +174,25 @@ const submit = () => {
                                         label="Cancelar" 
                                         severity="secondary" 
                                         type="button"
-                                    />
+                                    ></Button>
                                 </Link>
                                 <Button 
-                                    label="Crear Usuario" 
-                                    icon="pi pi-save" 
-                                    type="submit"
-                                    :loading="form.processing"
-                                />
+                                    type="submit" 
+                                    :label="form.processing ? 'Creando...' : 'Crear Usuario'" 
+                                    :icon="form.processing ? 'pi pi-spin pi-spinner' : 'pi pi-save'" 
+                                    :disabled="form.processing"
+                                    class="p-button-lg"
+                                ></Button>
                             </div>
                         </form>
                     </template>
                 </Card>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Guardando información, por favor espere..." 
+        />
     </AuthenticatedLayout>
 </template>

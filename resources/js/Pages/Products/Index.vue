@@ -11,6 +11,14 @@ import Card from 'primevue/card';
 import Tag from 'primevue/tag';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useConfirm } from 'primevue/useconfirm';
+import SkeletonLoader from '@/Components/SkeletonLoader.vue';
+
+// Estado de carga local
+const isLoading = ref(false);
+
+// El "motor" que activa/desactiva el Skeleton
+router.on('start', () => (isLoading.value = true));
+router.on('finish', () => (isLoading.value = false));
 
 const confirm = useConfirm();
 
@@ -100,10 +108,10 @@ const stats = computed(() => {
                 </h2>
                 <div class="flex gap-2">
                     <Link :href="route('categories.index')">
-                        <Button label="Categorías" icon="pi pi-tags" severity="secondary" />
+                        <Button label="Categorías" icon="pi pi-tags" severity="secondary" :disabled="isLoading" />
                     </Link>
                     <Link :href="route('products.create')">
-                        <Button label="Nuevo Producto" icon="pi pi-plus" />
+                        <Button label="Nuevo Producto" icon="pi pi-plus" :disabled="isLoading" />
                     </Link>
                 </div>
             </div>
@@ -111,7 +119,6 @@ const stats = computed(() => {
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                <!-- Stats Cards -->
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <Card class="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
                         <template #content>
@@ -162,7 +169,6 @@ const stats = computed(() => {
                     </Card>
                 </div>
 
-                <!-- Filters -->
                 <Card>
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -173,6 +179,7 @@ const stats = computed(() => {
                                     placeholder="Nombre, SKU, código..."
                                     @input="filterProducts"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div>
@@ -184,6 +191,7 @@ const stats = computed(() => {
                                     optionValue="id"
                                     @change="filterProducts"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div>
@@ -195,6 +203,7 @@ const stats = computed(() => {
                                     optionValue="value"
                                     @change="filterProducts"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div>
@@ -205,6 +214,7 @@ const stats = computed(() => {
                                         v-model="lowStock"
                                         @change="filterProducts"
                                         class="mr-2"
+                                        :disabled="isLoading"
                                     />
                                     <label class="dark:text-gray-300">Stock bajo</label>
                                 </div>
@@ -216,16 +226,21 @@ const stats = computed(() => {
                                     severity="secondary"
                                     @click="search = ''; categoryId = ''; isActive = ''; lowStock = false; filterProducts();"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                         </div>
                     </template>
                 </Card>
 
-                <!-- Table -->
                 <Card>
                     <template #content>
+                        <div v-if="isLoading">
+                            <SkeletonLoader :rows="10" :columns="6" />
+                        </div>
+
                         <DataTable
+                            v-else
                             :value="products.data"
                             paginator
                             :rows="20"

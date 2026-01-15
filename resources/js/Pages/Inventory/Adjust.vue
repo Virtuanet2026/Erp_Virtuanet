@@ -8,6 +8,7 @@ import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import Button from 'primevue/button';
 import FormField from '@/Components/FormField.vue';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
 
 const props = defineProps({
     products: Array,
@@ -170,5 +171,10 @@ const submit = () => {
                 </form>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Actualizando niveles de stock..." 
+        />
     </AuthenticatedLayout>
 </template>

@@ -11,6 +11,14 @@ import Card from 'primevue/card';
 import Tag from 'primevue/tag';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useConfirm } from 'primevue/useconfirm';
+import SkeletonLoader from '@/Components/SkeletonLoader.vue';
+
+// Estado de carga local
+const isLoading = ref(false);
+
+// El "motor" que activa/desactiva el Skeleton
+router.on('start', () => (isLoading.value = true));
+router.on('finish', () => (isLoading.value = false));
 
 const confirm = useConfirm();
 
@@ -100,14 +108,13 @@ const stats = computed(() => {
                     Gestión de Clientes
                 </h2>
                 <Link :href="route('customers.create')">
-                    <Button label="Nuevo Cliente" icon="pi pi-plus" />
+                    <Button label="Nuevo Cliente" icon="pi pi-plus" :disabled="isLoading" />
                 </Link>
             </div>
         </template>
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                <!-- Stats Cards -->
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <Card class="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
                         <template #content>
@@ -158,7 +165,6 @@ const stats = computed(() => {
                     </Card>
                 </div>
 
-                <!-- Filters -->
                 <Card>
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -169,6 +175,7 @@ const stats = computed(() => {
                                     placeholder="Nombre, documento, email..."
                                     @input="filterCustomers"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div>
@@ -180,6 +187,7 @@ const stats = computed(() => {
                                     optionValue="value"
                                     @change="filterCustomers"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div>
@@ -191,6 +199,7 @@ const stats = computed(() => {
                                     optionValue="value"
                                     @change="filterCustomers"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div class="flex items-end">
@@ -200,16 +209,21 @@ const stats = computed(() => {
                                     severity="secondary"
                                     @click="search = ''; type = ''; isActive = ''; filterCustomers();"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                         </div>
                     </template>
                 </Card>
 
-                <!-- Table -->
                 <Card>
                     <template #content>
+                        <div v-if="isLoading">
+                            <SkeletonLoader :rows="10" :columns="6" />
+                        </div>
+
                         <DataTable
+                            v-else
                             :value="customers.data"
                             paginator
                             :rows="20"

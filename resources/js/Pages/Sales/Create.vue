@@ -409,6 +409,11 @@ const submit = () => {
                 </form>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Guardando información, por favor espere..." 
+        />
     </AuthenticatedLayout>
 </template>
 
