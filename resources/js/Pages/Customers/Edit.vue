@@ -54,7 +54,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Editar Cliente" />
+    <Head title="Editar Cliente" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -63,7 +63,7 @@ const submit = () => {
                     Editar Cliente: {{ customer.name }}
                 </h2>
                 <Link :href="route('customers.index')">
-                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" />
+                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" ></Button>
                 </Link>
             </div>
         </template>
@@ -198,7 +198,7 @@ const submit = () => {
                                         rows="2"
                                         class="w-full"
                                         :class="{ 'border-red-500': form.errors.address }"
-                                    />
+                                    ></Textarea>
                                     <span v-if="form.errors.address" class="text-red-500 text-sm">{{ form.errors.address }}</span>
                                 </div>
 
@@ -292,14 +292,14 @@ const submit = () => {
                                         rows="3"
                                         class="w-full"
                                         :class="{ 'border-red-500': form.errors.notes }"
-                                    />
+                                    ></Textarea>
                                 </div>
                             </div>
                         </template>
                         <template #footer>
                             <div class="flex justify-end gap-2">
                                 <Link :href="route('customers.index')">
-                                    <Button label="Cancelar" severity="secondary" />
+                                    <Button label="Cancelar" severity="secondary" ></Button>
                                 </Link>
                                 <Button
                                     label="Actualizar Cliente"
@@ -307,7 +307,7 @@ const submit = () => {
                                     type="submit"
                                     :loading="form.processing"
                                     :disabled="form.processing"
-                                />
+                                ></Button>
                             </div>
                         </template>
                     </Card>

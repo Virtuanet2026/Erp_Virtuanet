@@ -78,7 +78,7 @@ const formatDate = (date) => {
 </script>
 
 <template>
-    <Head title="Movimientos de Inventario" />
+    <Head title="Movimientos de Inventario" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -88,10 +88,10 @@ const formatDate = (date) => {
                 </h2>
                 <div class="flex gap-2">
                     <Link :href="route('inventory.adjust')">
-                        <Button label="Ajustar Stock" icon="pi pi-wrench" severity="warning" :disabled="isLoading" />
+                        <Button label="Ajustar Stock" icon="pi pi-wrench" severity="warning" :disabled="isLoading" ></Button>
                     </Link>
                     <Link :href="route('inventory.transfer')">
-                        <Button label="Transferir" icon="pi pi-arrow-right-arrow-left" severity="info" :disabled="isLoading" />
+                        <Button label="Transferir" icon="pi pi-arrow-right-arrow-left" severity="info" :disabled="isLoading" ></Button>
                     </Link>
                 </div>
             </div>
@@ -132,7 +132,7 @@ const formatDate = (date) => {
                                     @click="search = ''; type = ''; filterMovements();"
                                     class="w-full"
                                     :disabled="isLoading"
-                                />
+                                ></Button>
                             </div>
                         </div>
                     </template>

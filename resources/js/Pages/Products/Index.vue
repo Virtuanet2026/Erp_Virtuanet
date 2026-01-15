@@ -98,7 +98,7 @@ const stats = computed(() => {
 </script>
 
 <template>
-    <Head title="Productos" />
+    <Head title="Productos" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -108,10 +108,10 @@ const stats = computed(() => {
                 </h2>
                 <div class="flex gap-2">
                     <Link :href="route('categories.index')">
-                        <Button label="Categorías" icon="pi pi-tags" severity="secondary" :disabled="isLoading" />
+                        <Button label="Categorías" icon="pi pi-tags" severity="secondary" :disabled="isLoading" ></Button>
                     </Link>
                     <Link :href="route('products.create')">
-                        <Button label="Nuevo Producto" icon="pi pi-plus" :disabled="isLoading" />
+                        <Button label="Nuevo Producto" icon="pi pi-plus" :disabled="isLoading" ></Button>
                     </Link>
                 </div>
             </div>
@@ -227,7 +227,7 @@ const stats = computed(() => {
                                     @click="search = ''; categoryId = ''; isActive = ''; lowStock = false; filterProducts();"
                                     class="w-full"
                                     :disabled="isLoading"
-                                />
+                                ></Button>
                             </div>
                         </div>
                     </template>
@@ -311,10 +311,10 @@ const stats = computed(() => {
                                 <template #body="slotProps">
                                     <div class="flex gap-2">
                                         <Link :href="route('products.show', slotProps.data.id)">
-                                            <Button icon="pi pi-eye" severity="info" size="small" text />
+                                            <Button icon="pi pi-eye" severity="info" size="small" text ></Button>
                                         </Link>
                                         <Link :href="route('products.edit', slotProps.data.id)">
-                                            <Button icon="pi pi-pencil" severity="warning" size="small" text />
+                                            <Button icon="pi pi-pencil" severity="warning" size="small" text ></Button>
                                         </Link>
                                         <Button
                                             icon="pi pi-trash"
@@ -322,7 +322,7 @@ const stats = computed(() => {
                                             size="small"
                                             text
                                             @click="deleteProduct(slotProps.data)"
-                                        />
+                                        ></Button>
                                     </div>
                                 </template>
                             </Column>

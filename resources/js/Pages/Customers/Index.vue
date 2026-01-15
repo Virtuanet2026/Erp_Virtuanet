@@ -99,7 +99,7 @@ const stats = computed(() => {
 </script>
 
 <template>
-    <Head title="Clientes" />
+    <Head title="Clientes" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -108,7 +108,7 @@ const stats = computed(() => {
                     Gestión de Clientes
                 </h2>
                 <Link :href="route('customers.create')">
-                    <Button label="Nuevo Cliente" icon="pi pi-plus" :disabled="isLoading" />
+                    <Button label="Nuevo Cliente" icon="pi pi-plus" :disabled="isLoading" ></Button>
                 </Link>
             </div>
         </template>
@@ -210,7 +210,7 @@ const stats = computed(() => {
                                     @click="search = ''; type = ''; isActive = ''; filterCustomers();"
                                     class="w-full"
                                     :disabled="isLoading"
-                                />
+                                ></Button>
                             </div>
                         </div>
                     </template>
@@ -285,10 +285,10 @@ const stats = computed(() => {
                                 <template #body="slotProps">
                                     <div class="flex gap-2">
                                         <Link :href="route('customers.show', slotProps.data.id)">
-                                            <Button icon="pi pi-eye" severity="info" size="small" text />
+                                            <Button icon="pi pi-eye" severity="info" size="small" text ></Button>
                                         </Link>
                                         <Link :href="route('customers.edit', slotProps.data.id)">
-                                            <Button icon="pi pi-pencil" severity="warning" size="small" text />
+                                            <Button icon="pi pi-pencil" severity="warning" size="small" text ></Button>
                                         </Link>
                                         <Button
                                             icon="pi pi-trash"
@@ -296,7 +296,7 @@ const stats = computed(() => {
                                             size="small"
                                             text
                                             @click="deleteCustomer(slotProps.data)"
-                                        />
+                                        ></Button>
                                     </div>
                                 </template>
                             </Column>
