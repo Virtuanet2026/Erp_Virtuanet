@@ -51,16 +51,19 @@ class DashboardController extends Controller
 
         $monthlySales = Sale::where('company_id', $companyId)
             ->where('status', 'confirmed')
-            ->whereMonth('sale_date', Carbon::now()->month)
+            ->whereBetween('sale_date', [$startDate, $endDate])
+            //->whereMonth('sale_date', Carbon::now()->month) se reemplaza por whereBetween
+            //porque solo mira el mes actual ignorando los filtros del usuario
             ->sum('total');
 
         $pendingBalance = Sale::where('company_id', $companyId)
             ->where('status', 'confirmed')
             ->sum('balance');
 
-        $todaySales = Sale::where('company_id', $companyId)
+        $periodSales = Sale::where('company_id', $companyId)
             ->where('status', 'confirmed')
-            ->whereDate('sale_date', today())
+            ->whereBetween('sale_date', [$startDate, $endDate])
+            //->whereDate('sale_date', today())
             ->sum('total');
 
         // Ventas por día (últimos 30 días)
@@ -103,10 +106,10 @@ class DashboardController extends Controller
                 'activeCustomers' => $activeCustomers,
                 'totalProducts' => $totalProducts,
                 'activeProducts' => $activeProducts,
-                'totalSales' => $totalSales,
+                'periodSales' => $periodSales,
+                //'totalSales' => $totalSales,
                 'monthlySales' => $monthlySales,
                 'pendingBalance' => $pendingBalance,
-                'todaySales' => $todaySales,
             ],
             'recentActivity' => $recentActivity,
             'charts' => [
