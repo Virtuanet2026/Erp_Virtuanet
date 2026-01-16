@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
@@ -151,21 +152,41 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer, Request $request)
     {
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'company_id' => Auth::user()->company_id,
-            'action' => 'delete',
-            'module' => 'customers',
-            'description' => "Cliente {$customer->name} eliminado",
-            'old_values' => $customer->toArray(),
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+        // Iniciamos la transacción para vincular el Log con la Eliminación
+        DB::beginTransaction();
 
-        $customer->delete();
+        try {
+            // 1. Registro de Actividad (Auditoría)
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'company_id' => Auth::user()->company_id,
+                'action' => 'delete',
+                'module' => 'customers',
+                'description' => "Cliente {$customer->name} eliminado",
+                'old_values' => $customer->toArray(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
 
-        return redirect()->route('customers.index')
-            ->with('success', 'Cliente eliminado exitosamente');
+            // 2. Eliminación lógica (Soft Delete)
+            $customer->delete();
+
+            // Si ambas operaciones fueron exitosas, confirmamos los cambios
+            DB::commit();
+
+            return redirect()->route('customers.index')
+                ->with('success', 'Cliente eliminado exitosamente');
+
+        } catch (\Exception $e) {
+            // Si falla el log o el borrado, se deshace cualquier cambio previo en esta petición
+            DB::rollBack();
+
+            // Reporte del error en el log del servidor para depuración
+            Log::error("Error eliminando cliente ID {$customer->id}: " . $e->getMessage());
+
+            return redirect()->route('customers.index')
+                ->with('error', 'Ocurrió un error al intentar eliminar el cliente.');
+        }
     }
 
     public function addNote(Request $request, Customer $customer)

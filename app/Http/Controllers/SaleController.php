@@ -78,28 +78,28 @@ class SaleController extends Controller
     }
 
     public function create()
-{
-    return Inertia::render('Sales/Create', [
-        // Usamos el modelo Customer
-        'customers' => \App\Models\Customer::where('company_id', auth()->user()->company_id)->get(),
+    {
+        return Inertia::render('Sales/Create', [
+            // Usamos el modelo Customer
+            'customers' => \App\Models\Customer::where('company_id', auth()->user()->company_id)->get(),
         
-        // Usamos el modelo Product y enviamos la variable 'products' que faltaba
-        'products' => \App\Models\Product::where('company_id', auth()->user()->company_id)
-            ->where('track_stock', true)
-            ->get(),
+            // Usamos el modelo Product y enviamos la variable 'products' que faltaba
+            'products' => \App\Models\Product::where('company_id', auth()->user()->company_id)
+                ->where('track_stock', true)
+                ->get(),
             
-        // Asegúrate de que estas variables tengan datos reales o arreglos simples
-        'documentTypes' => [
-            ['label' => 'Boleta', 'value' => 'boleta'],
-            ['label' => 'Factura', 'value' => 'factura']
-        ],
-        'paymentMethods' => [
-            ['label' => 'Efectivo', 'value' => 'cash'],
-            ['label' => 'Transferencia', 'value' => 'transfer']
-        ]
-    ]);
-}
-
+            // Asegúrate de que estas variables tengan datos reales o arreglos simples
+            'documentTypes' => [
+                ['label' => 'Boleta', 'value' => 'boleta'],
+                ['label' => 'Factura', 'value' => 'factura']
+            ],
+            'paymentMethods' => [
+                ['label' => 'Efectivo', 'value' => 'cash'],
+                ['label' => 'Transferencia', 'value' => 'transfer']
+            ]
+        ]);
+    }
+ 
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -401,5 +401,62 @@ class SaleController extends Controller
         $sale->save();
 
         return $payment;
+    }
+
+    public function destroy(Sale $sale, Request $request)
+    {
+        // Iniciamos la transacción: Todo o nada.
+        DB::beginTransaction();
+
+        try {
+            // 1. Registro de Actividad antes de alterar los datos
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'company_id' => Auth::user()->company_id,
+                'action' => 'delete',
+                'module' => 'sales',
+                'description' => "Venta #{$sale->id} anulada. Cliente: {$sale->customer->name}",
+                'old_values' => $sale->load('details')->toArray(), // Guardamos el detalle de lo que se anuló
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            // 2. Lógica de Negocio: Devolver el stock a los productos
+            // Asumiendo que tienes una relación 'details' o 'items' en tu modelo Sale
+            foreach ($sale->details as $item) {
+                $product = $item->product;
+            
+                // Incrementamos el stock con la cantidad que se había vendido
+                $product->increment('total_stock', $item->quantity);
+            
+                // Opcional: Registrar un movimiento de inventario de tipo 'entrada' por devolución
+                /*
+                InventoryMovement::create([
+                    'product_id' => $product->id,
+                    'type' => 'entry',
+                    'quantity' => $item->quantity,
+                    'description' => "Devolución por anulación de venta #{$sale->id}"
+                ]);
+                */
+            }
+
+            // 3. Eliminación lógica (Soft Delete)
+            $sale->delete();
+
+            // Si todo el ciclo (Log -> Stock -> Delete) salió bien, guardamos cambios
+            DB::commit();
+
+            return redirect()->route('sales.index')
+                ->with('success', 'Venta anulada correctamente. El stock ha sido restaurado.');
+
+        } catch (\Exception $e) {
+            // Si algo falla, el stock no se toca y el log no se crea
+            DB::rollBack();
+
+            Log::error("Error crítico al anular venta ID {$sale->id}: " . $e->getMessage());
+
+            return redirect()->route('sales.index')
+                ->with('error', 'No se pudo anular la venta. Error técnico: ' . $e->getMessage());
+        }
     }
 }

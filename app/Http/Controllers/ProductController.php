@@ -209,20 +209,40 @@ class ProductController extends Controller
 
     public function destroy(Product $product, Request $request)
     {
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'company_id' => Auth::user()->company_id,
-            'action' => 'delete',
-            'module' => 'products',
-            'description' => "Producto {$product->name} eliminado",
-            'old_values' => $product->toArray(),
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+        // Iniciamos la transacción para asegurar que el Log y el Delete ocurran juntos o no ocurra ninguno
+        DB::beginTransaction();
 
-        $product->delete();
+        try {
+            // 1. Registro de Actividad
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'company_id' => Auth::user()->company_id,
+                'action' => 'delete',
+                'module' => 'products',
+                'description' => "Producto {$product->name} eliminado",
+                'old_values' => $product->toArray(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
 
-        return redirect()->route('products.index')
-            ->with('success', 'Producto eliminado exitosamente');
-    }
+            // 2. Eliminación (Ahora será Soft Delete gracias al trait)
+            $product->delete();
+
+            // Si llegamos aquí sin errores, confirmamos en la DB
+            DB::commit();
+
+            return redirect()->route('products.index')
+                ->with('success', 'Producto eliminado exitosamente');
+
+        } catch (\Exception $e) {
+            // Si algo falla (Log o Delete), deshacemos todo
+            DB::rollBack();
+
+            // Registramos el error técnico en los logs de Laravel para auditoría
+            Log::error("Error eliminando producto ID {$product->id}: " . $e->getMessage());
+
+            return redirect()->route('products.index')
+                ->with('error', 'No se pudo eliminar el producto debido a un error interno.');
+        }
+    }    
 }
