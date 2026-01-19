@@ -33,6 +33,12 @@ const formatCurrency = (value) => {
 const formatNumber = (value) => {
     return new Intl.NumberFormat('es-PE').format(value);
 };
+
+const exportPDF = () => {
+    // No necesita parámetros de fecha usualmente
+    window.open('/reports/inventory/pdf', '_blank');
+};
+
 </script>
 
 <template>
@@ -46,7 +52,7 @@ const formatNumber = (value) => {
                 </h2>
                 <div class="flex gap-2">
                     <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
-                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" />
+                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
         </template>

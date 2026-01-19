@@ -20,31 +20,35 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::with(['category', 'stock.warehouse'])
+        $query = Product::with(['category', 'stocks.warehouse'])
             ->when(Auth::user()->company_id, function ($q) {
                 $q->where('company_id', Auth::user()->company_id);
             });
 
         // Filtros
-        if ($request->search) {
+        if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('sku', 'like', "%{$request->search}%")
-                  ->orWhere('barcode', 'like', "%{$request->search}%");
+                $search = $request->search;
+                // Usamos ilike para ignorar mayúsculas/minúsculas en PostgreSQL
+                $q->where('name', 'ilike', "%{$search}%")
+                    ->orWhere('sku', 'ilike', "%{$search}%")
+                    ->orWhere('barcode', 'ilike', "%{$search}%");
             });
         }
 
-        if ($request->category_id) {
+        if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
 
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->is_active);
+        if ($request->has('is_active') && $request->is_active !== null) {
+            $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
         }
-
-        if ($request->low_stock) {
-            $query->whereHas('stock', function ($q) {
-                $q->havingRaw('SUM(quantity) <= products.min_stock');
+        // Solo filtrar por stock bajo si el usuario activó explícitamente el filtro
+        if ($request->boolean('low_stock')) {
+            $query->whereHas('stocks', function ($q) {
+                $q->select('product_id')
+                ->groupBy('product_id')
+                ->havingRaw('SUM(quantity) <= products.min_stock');
             });
         }
 
@@ -52,7 +56,7 @@ class ProductController extends Controller
 
         // Calcular y agregar el stock total de todos los almacenes
         $products->getCollection()->transform(function ($product) {
-            $product->total_stock = $product->stock->sum('quantity');
+            $product->total_stock = $product->stocks->sum('quantity');
             return $product;
         });
 
@@ -64,7 +68,7 @@ class ProductController extends Controller
                 'total' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->count(),
                 'active' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->where('is_active', true)->count(),
                 'low_stock' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))
-                    ->whereHas('stock', function ($q) {
+                    ->whereHas('stocks', function ($q) {
                         $q->select('product_id')
                           ->groupBy('product_id')
                           ->havingRaw('SUM(quantity) <= products.min_stock');
@@ -146,19 +150,19 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        $product->load(['category', 'stock.warehouse', 'movements' => function ($q) {
+        $product->load(['category', 'stocks.warehouse', 'movements' => function ($q) {
             $q->with(['user', 'warehouse'])->latest()->limit(20);
         }]);
 
         return Inertia::render('Products/Show', [
             'product' => $product,
-            'total_stock' => $product->stock->sum('quantity'),
+            'total_stocks' => $product->stock->sum('quantity'),
         ]);
     }
 
     public function edit(Product $product)
     {
-        $product->load('stock');
+        $product->load('stocks');
 
         return Inertia::render('Products/Edit', [
             'product' => $product,
@@ -222,20 +226,40 @@ class ProductController extends Controller
 
     public function destroy(Product $product, Request $request)
     {
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'company_id' => Auth::user()->company_id,
-            'action' => 'delete',
-            'module' => 'products',
-            'description' => "Producto {$product->name} eliminado",
-            'old_values' => $product->toArray(),
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+        // Iniciamos la transacción para asegurar que el Log y el Delete ocurran juntos o no ocurra ninguno
+        DB::beginTransaction();
 
-        $product->delete();
+        try {
+            // 1. Registro de Actividad
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'company_id' => Auth::user()->company_id,
+                'action' => 'delete',
+                'module' => 'products',
+                'description' => "Producto {$product->name} eliminado",
+                'old_values' => $product->toArray(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
 
-        return redirect()->route('products.index')
-            ->with('success', 'Producto eliminado exitosamente');
-    }
+            // 2. Eliminación (Ahora será Soft Delete gracias al trait)
+            $product->delete();
+
+            // Si llegamos aquí sin errores, confirmamos en la DB
+            DB::commit();
+
+            return redirect()->route('products.index')
+                ->with('success', 'Producto eliminado exitosamente');
+
+        } catch (\Exception $e) {
+            // Si algo falla (Log o Delete), deshacemos todo
+            DB::rollBack();
+
+            // Registramos el error técnico en los logs de Laravel para auditoría
+            Log::error("Error eliminando producto ID {$product->id}: " . $e->getMessage());
+
+            return redirect()->route('products.index')
+                ->with('error', 'No se pudo eliminar el producto debido a un error interno.');
+        }
+    }    
 }

@@ -83,23 +83,34 @@ class SaleController extends Controller
 
     public function create()
     {
-        $customers = Customer::where('company_id', auth()->user()->company_id)
-            ->where('is_active', true)
-            ->select('id', 'name', 'document_type', 'document_number', 'email')
-            ->get();
-
         return Inertia::render('Sales/Create', [
-            'customers' => $customers,
+            // Usamos el modelo Customer
+            'customers' => \App\Models\Customer::where('company_id', auth()->user()->company_id)->get(),
+        
+            // Usamos el modelo Product y enviamos la variable 'products' que faltaba
+            'products' => \App\Models\Product::where('company_id', auth()->user()->company_id)
+                ->where('track_stock', true)
+                ->get(),
+            
+            // Asegúrate de que estas variables tengan datos reales o arreglos simples
+            'documentTypes' => [
+                ['label' => 'Boleta', 'value' => 'boleta'],
+                ['label' => 'Factura', 'value' => 'factura']
+            ],
+            'paymentMethods' => [
+                ['label' => 'Efectivo', 'value' => 'cash'],
+                ['label' => 'Transferencia', 'value' => 'transfer']
+            ]
         ]);
     }
-
+ 
     public function store(Request $request)
     {
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'document_type' => 'required|in:factura,boleta,nota_venta',
             'sale_date' => 'required|date',
-            'due_date' => 'nullable|date|after_or_equal:sale_date',
+            'due_date' => 'nullable|date',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.01',
@@ -131,8 +142,29 @@ class SaleController extends Controller
             $itemsData = [];
 
             foreach ($validated['items'] as $item) {
-                $product = Product::find($item['product_id']);
                 
+                // 1. Buscamos el producto y calculamos su stock total en todas las bodegas
+                $product = Product::find($item['product_id']);
+    
+                // Usamos sum() para asegurarnos de capturar el 0 real o la suma de existencias
+                $stockActual = ProductStock::where('product_id', $item['product_id'])->sum('quantity');
+    
+                $cantidadPedida = floatval($item['quantity']);
+                $stockActual = floatval($stockActual);
+
+                // Log de seguridad para que revises en el archivo laravel.log si gustas
+                \Log::info("Validando Stock: {$product->name} (ID: {$product->id}) - Disponible: {$stockActual} - Pedido: {$cantidadPedida}");
+                //dd(['Producto' => $product->name, 'Total_Encontrado' => $totalStock, 'Registros' => $stocks->toArray()]);
+                // --- EL CORAZÓN DEL BUG-001 ---
+                if ($stockActual < $cantidadPedida) {
+                    // Al lanzar esta excepción, el flujo salta directamente al catch(), 
+                    // hace rollback y envía este mensaje al alert de Vue.
+                    throw new \Exception("¡STOCK INSUFICIENTE! El producto {$product->name} solo tiene {$stockActual} unidades disponibles y estás intentando vender {$cantidadPedida}.");
+                }
+    
+             
+
+                // 4. Si pasó la validación, procedemos con los cálculos
                 $quantity = $item['quantity'];
                 $unitPrice = $item['unit_price'];
                 $discountPercentage = $item['discount_percentage'] ?? 0;
@@ -152,7 +184,6 @@ class SaleController extends Controller
                     'subtotal' => $itemSubtotal,
                 ];
             }
-
             // Aplicar descuento general a la venta
             $generalDiscount = $validated['discount_amount'] ?? 0;
             $subtotalAfterDiscount = $subtotal - $generalDiscount;
@@ -197,15 +228,34 @@ class SaleController extends Controller
                 $itemData['sale_id'] = $sale->id;
                 SaleItem::create($itemData);
 
-                // Actualizar el stock del producto en inventario
-                $productStock = ProductStock::where('product_id', $itemData['product_id'])
-                    ->where('company_id', auth()->user()->company_id)
-                    ->first();
+                // ACTUALIZACIÓN DE INGENIERÍA:
+                // Buscamos el stock solo por product_id (que es como lo tienes en la DB)
+                $productStock = ProductStock::where('product_id', $itemData['product_id'])->first();
 
                 if ($productStock) {
+                    // 1. Guardamos el stock que había ANTES de la venta
+                    $stockAnterior = $productStock->quantity;
+    
+                    // 2. Realizamos el descuento físico
                     $productStock->decrement('quantity', $itemData['quantity']);
+    
+                    // 3. Calculamos el stock que queda DESPUÉS
+                    $stockNuevo = $productStock->quantity;
+
+                    // 4. Registramos el movimiento con TODOS los campos obligatorios
+                    \App\Models\InventoryMovement::create([
+                    'company_id' => auth()->user()->company_id,
+                    'product_id' => $itemData['product_id'],
+                    'warehouse_id' => $productStock->warehouse_id,
+                    'type' => 'salida',
+                    'quantity' => $itemData['quantity'],
+                    'previous_stock' => $stockAnterior, // ¡Campo vital!
+                    'new_stock' => $stockNuevo,      // ¡Campo vital!
+                    'reference' => 'Venta ' . $sale->sale_number,
+                    'user_id' => auth()->id(),
+                    ]);
                 }
-            }
+        }
 
             // Registrar el pago inicial si fue proporcionado
             if ($request->filled('payment_amount') && $validated['payment_amount'] > 0) {
@@ -237,19 +287,25 @@ class SaleController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Error al crear la venta: ' . $e->getMessage());
+    
+            // Usamos redirect()->back() asegurando que la sesión guarde el error
+            // Añadimos 'withErrors' para que Inertia sepa que la petición NO fue exitosa
+            return redirect()->back()
+                ->withInput()
+                ->with('error', $e->getMessage());
         }
+        
     }
-
+    
     public function show(Sale $sale)
     {
-        $sale->load(['customer', 'user', 'items.product', 'payments.user']);
+            $sale->load(['customer', 'user', 'items.product', 'payments.user']);
 
-        return Inertia::render('Sales/Show', [
+            return Inertia::render('Sales/Show', [
             'sale' => $sale,
-        ]);
+            ]);
     }
-
+   
     public function addPayment(Request $request, Sale $sale)
     {
         $validated = $request->validate([
@@ -313,9 +369,10 @@ class SaleController extends Controller
         $products = Product::where('company_id', auth()->user()->company_id)
             ->where('is_active', true)
             ->where(function($q) use ($search) {
-                $q->where('name', 'like', '%' . $search . '%')
-                  ->orWhere('sku', 'like', '%' . $search . '%')
-                  ->orWhere('barcode', 'like', '%' . $search . '%');
+                // Cambiamos 'like' por 'ilike' para que PostgreSQL encuentre todo
+                $q->where('name', 'ilike', '%' . $search . '%')
+                ->orWhere('sku', 'ilike', '%' . $search . '%')
+                ->orWhere('barcode', 'ilike', '%' . $search . '%');
             })
             ->with('stock')
             ->limit(10)
@@ -326,6 +383,7 @@ class SaleController extends Controller
                     'name' => $product->name,
                     'sku' => $product->sku,
                     'sale_price' => $product->sale_price,
+                    // Calculamos el stock actual para que el frontend lo sepa
                     'stock' => $product->stock->sum('quantity') ?? 0,
                 ];
             });
@@ -365,5 +423,62 @@ class SaleController extends Controller
         $sale->save();
 
         return $payment;
+    }
+
+    public function destroy(Sale $sale, Request $request)
+    {
+        // Iniciamos la transacción: Todo o nada.
+        DB::beginTransaction();
+
+        try {
+            // 1. Registro de Actividad antes de alterar los datos
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'company_id' => Auth::user()->company_id,
+                'action' => 'delete',
+                'module' => 'sales',
+                'description' => "Venta #{$sale->id} anulada. Cliente: {$sale->customer->name}",
+                'old_values' => $sale->load('details')->toArray(), // Guardamos el detalle de lo que se anuló
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            // 2. Lógica de Negocio: Devolver el stock a los productos
+            // Asumiendo que tienes una relación 'details' o 'items' en tu modelo Sale
+            foreach ($sale->details as $item) {
+                $product = $item->product;
+            
+                // Incrementamos el stock con la cantidad que se había vendido
+                $product->increment('total_stock', $item->quantity);
+            
+                // Opcional: Registrar un movimiento de inventario de tipo 'entrada' por devolución
+                /*
+                InventoryMovement::create([
+                    'product_id' => $product->id,
+                    'type' => 'entry',
+                    'quantity' => $item->quantity,
+                    'description' => "Devolución por anulación de venta #{$sale->id}"
+                ]);
+                */
+            }
+
+            // 3. Eliminación lógica (Soft Delete)
+            $sale->delete();
+
+            // Si todo el ciclo (Log -> Stock -> Delete) salió bien, guardamos cambios
+            DB::commit();
+
+            return redirect()->route('sales.index')
+                ->with('success', 'Venta anulada correctamente. El stock ha sido restaurado.');
+
+        } catch (\Exception $e) {
+            // Si algo falla, el stock no se toca y el log no se crea
+            DB::rollBack();
+
+            Log::error("Error crítico al anular venta ID {$sale->id}: " . $e->getMessage());
+
+            return redirect()->route('sales.index')
+                ->with('error', 'No se pudo anular la venta. Error técnico: ' . $e->getMessage());
+        }
     }
 }

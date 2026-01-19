@@ -9,6 +9,14 @@ import InputText from 'primevue/inputtext';
 import Dropdown from 'primevue/dropdown';
 import Card from 'primevue/card';
 import Tag from 'primevue/tag';
+import SkeletonLoader from '@/Components/SkeletonLoader.vue';
+
+// Estado de carga local
+const isLoading = ref(false);
+
+// Listener para el feedback visual
+router.on('start', () => (isLoading.value = true));
+router.on('finish', () => (isLoading.value = false));
 
 const props = defineProps({
     movements: Object,
@@ -70,7 +78,7 @@ const formatDate = (date) => {
 </script>
 
 <template>
-    <Head title="Movimientos de Inventario" />
+    <Head title="Movimientos de Inventario" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -80,10 +88,10 @@ const formatDate = (date) => {
                 </h2>
                 <div class="flex gap-2">
                     <Link :href="route('inventory.adjust')">
-                        <Button label="Ajustar Stock" icon="pi pi-wrench" severity="warning" />
+                        <Button label="Ajustar Stock" icon="pi pi-wrench" severity="warning" :disabled="isLoading" ></Button>
                     </Link>
                     <Link :href="route('inventory.transfer')">
-                        <Button label="Transferir" icon="pi pi-arrow-right-arrow-left" severity="info" />
+                        <Button label="Transferir" icon="pi pi-arrow-right-arrow-left" severity="info" :disabled="isLoading" ></Button>
                     </Link>
                 </div>
             </div>
@@ -91,7 +99,6 @@ const formatDate = (date) => {
 
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                <!-- Filters -->
                 <Card>
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -102,6 +109,7 @@ const formatDate = (date) => {
                                     placeholder="Producto, referencia..."
                                     @input="filterMovements"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div>
@@ -113,6 +121,7 @@ const formatDate = (date) => {
                                     optionValue="value"
                                     @change="filterMovements"
                                     class="w-full"
+                                    :disabled="isLoading"
                                 />
                             </div>
                             <div class="flex items-end">
@@ -122,16 +131,21 @@ const formatDate = (date) => {
                                     severity="secondary"
                                     @click="search = ''; type = ''; filterMovements();"
                                     class="w-full"
-                                />
+                                    :disabled="isLoading"
+                                ></Button>
                             </div>
                         </div>
                     </template>
                 </Card>
 
-                <!-- Table -->
                 <Card>
                     <template #content>
+                        <div v-if="isLoading">
+                            <SkeletonLoader :rows="10" :columns="8" />
+                        </div>
+
                         <DataTable
+                            v-else
                             :value="movements.data"
                             paginator
                             :rows="20"

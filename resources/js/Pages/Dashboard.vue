@@ -154,7 +154,7 @@ const moduleChartSeries = ref(
                             <div class="flex items-center justify-between text-white">
                                 <div class="flex-1">
                                     <p class="text-sm font-medium opacity-90 mb-1">Ventas del Mes</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.monthlySales || 0).toFixed(2) }}</h3>
+                                    <h3 class="text-3xl font-bold">S/ {{ (Number(kpis.monthlySales) || 0).toFixed(2)}}</h3>
                                 </div>
                                 <div class="text-5xl opacity-30">
                                     <i class="pi pi-shopping-cart"></i>
@@ -169,7 +169,7 @@ const moduleChartSeries = ref(
                             <div class="flex items-center justify-between text-white">
                                 <div class="flex-1">
                                     <p class="text-sm font-medium opacity-90 mb-1">Por Cobrar</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.pendingBalance || 0).toFixed(2) }}</h3>
+                                    <h3 class="text-3xl font-bold">S/ {{ (Number(kpis.pendingBalance) || 0).toFixed(2) }}</h3>
                                 </div>
                                 <div class="text-5xl opacity-30">
                                     <i class="pi pi-money-bill"></i>

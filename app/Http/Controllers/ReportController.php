@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Sale;
-use App\Models\PurchaseOrder;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\ProductStock;
 use App\Models\InventoryMovement;
 use App\Models\Customer;
@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Carbon\Carbon;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ReportController extends Controller
 {
@@ -85,6 +86,63 @@ class ReportController extends Controller
                 'end_date' => $endDate->format('Y-m-d'),
             ],
         ]);
+    }
+    // REPORTE EXPORTACION VENTAS EN PDF
+    public function exportSalesPDF(Request $request)
+    {
+    $query = Sale::with('customer')
+        ->where('company_id', auth()->user()->company_id);
+
+    // Filtros por fecha (coincidiendo con lo que enviamos desde Vue)
+    if ($request->filled('date_from')) {
+        $query->whereDate('sale_date', '>=', $request->date_from);
+    }
+    if ($request->filled('date_to')) {
+        $query->whereDate('sale_date', '<=', $request->date_to);
+    }
+
+    $sales = $query->orderBy('sale_date', 'desc')->get();
+    $total_amount = $sales->sum('total');
+
+    $pdf = Pdf::loadView('reports.sales_pdf', compact('sales', 'total_amount'));
+    
+    return $pdf->download('reporte_ventas_' . now()->format('d-m-Y') . '.pdf');
+    }
+
+    // REPORTE EXPORTACION DE COMPRAS EN PDF
+    public function exportPurchasesPDF(Request $request)
+    {
+    // Cambiamos Purchase por PurchaseOrder que es el que reconoce tu sistema
+    $query = \App\Models\PurchaseOrder::with('supplier')
+        ->where('company_id', auth()->user()->company_id);
+
+    if ($request->filled('date_from')) {
+        $query->whereDate('purchase_date', '>=', $request->date_from);
+    }
+    if ($request->filled('date_to')) {
+        $query->whereDate('purchase_date', '<=', $request->date_to);
+    }
+
+    $purchases = $query->latest()->get();
+    $total_amount = $purchases->sum('total');
+
+    $pdf = Pdf::loadView('reports.purchase_pdf', compact('purchases', 'total_amount'));
+    return $pdf->download('reporte_compras_' . now()->format('d-m-Y') . '.pdf');
+    }
+    
+    // REPORTE EXPORTACION INVENTARIO VALORIZADO EN PDF
+    public function exportInventoryPDF() 
+    {
+    // Obtenemos los productos con su stock actual
+    $products = \App\Models\Product::with('stocks')
+        ->where('company_id', auth()->user()->company_id)
+        ->get();
+
+    // Calculamos el valor total del inventario (Stock * Costo)
+    $inventory_value = $products->sum(fn($p) => $p->stocks->sum('quantity') * $p->cost_price);
+
+    $pdf = Pdf::loadView('reports.inventory_pdf', compact('products', 'inventory_value'));
+    return $pdf->download('inventario_valorizado_' . now()->format('d-m-Y') . '.pdf');
     }
 
     // REPORTE DE COMPRAS

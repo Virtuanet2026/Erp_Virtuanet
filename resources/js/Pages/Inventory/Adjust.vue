@@ -7,6 +7,8 @@ import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import Button from 'primevue/button';
+import FormField from '@/Components/FormField.vue';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
 
 const props = defineProps({
     products: Array,
@@ -37,7 +39,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Ajustar Stock" />
+    <Head title="Ajustar Stock" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -46,7 +48,7 @@ const submit = () => {
                     Ajustar Stock
                 </h2>
                 <Link :href="route('inventory.movements')">
-                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" />
+                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary"></Button>
                 </Link>
             </div>
         </template>
@@ -60,11 +62,11 @@ const submit = () => {
                         </template>
                         <template #content>
                             <div class="space-y-6">
-                                <!-- Producto -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Producto *
-                                    </label>
+                                <FormField 
+                                    label="Producto" 
+                                    :required="true" 
+                                    :error="form.errors.product_id"
+                                    helpText="Seleccione el producto al que desea modificar el stock">
                                     <Dropdown
                                         v-model="form.product_id"
                                         :options="products"
@@ -73,106 +75,106 @@ const submit = () => {
                                         placeholder="Seleccionar producto"
                                         filter
                                         class="w-full"
-                                        :class="{ 'border-red-500': form.errors.product_id }"
-                                    />
-                                    <span v-if="form.errors.product_id" class="text-red-500 text-sm">{{ form.errors.product_id }}</span>
+                                        :class="{ 'p-invalid': form.errors.product_id }"
+                                    ></Dropdown>
+                                </FormField>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <FormField 
+                                        label="Almacén" 
+                                        :required="true" 
+                                        :error="form.errors.warehouse_id">
+                                        <Dropdown
+                                            v-model="form.warehouse_id"
+                                            :options="warehouses"
+                                            optionLabel="name"
+                                            optionValue="id"
+                                            placeholder="Seleccionar almacén"
+                                            class="w-full"
+                                            :class="{ 'p-invalid': form.errors.warehouse_id }"
+                                        ></Dropdown>
+                                    </FormField>
+
+                                    <FormField 
+                                        label="Tipo de Movimiento" 
+                                        :required="true" 
+                                        :error="form.errors.type"
+                                        helpText="Seleccione la naturaleza del ajuste">
+                                        <Dropdown
+                                            v-model="form.type"
+                                            :options="adjustTypes"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            placeholder="Seleccionar tipo"
+                                            class="w-full"
+                                            :class="{ 'p-invalid': form.errors.type }"
+                                        ></Dropdown>
+                                    </FormField>
                                 </div>
 
-                                <!-- Almacén -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Almacén *
-                                    </label>
-                                    <Dropdown
-                                        v-model="form.warehouse_id"
-                                        :options="warehouses"
-                                        optionLabel="name"
-                                        optionValue="id"
-                                        placeholder="Seleccionar almacén"
-                                        class="w-full"
-                                        :class="{ 'border-red-500': form.errors.warehouse_id }"
-                                    />
-                                    <span v-if="form.errors.warehouse_id" class="text-red-500 text-sm">{{ form.errors.warehouse_id }}</span>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <FormField 
+                                        label="Cantidad" 
+                                        :required="true" 
+                                        :error="form.errors.quantity"
+                                        description="Usa números negativos para reducir stock">
+                                        <InputNumber
+                                            v-model="form.quantity"
+                                            class="w-full"
+                                            :class="{ 'p-invalid': form.errors.quantity }"
+                                            :min="-10000"
+                                            :max="10000"
+                                            placeholder="0"
+                                        ></InputNumber>
+                                    </FormField>
+
+                                    <FormField label="Referencia (Opcional)" :error="form.errors.reference">
+                                        <InputText
+                                            v-model="form.reference"
+                                            class="w-full"
+                                            placeholder="Ej: Factura #123"
+                                        ></InputText>
+                                    </FormField>
                                 </div>
 
-                                <!-- Tipo de Ajuste -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Tipo de Movimiento *
-                                    </label>
-                                    <Dropdown
-                                        v-model="form.type"
-                                        :options="adjustTypes"
-                                        optionLabel="label"
-                                        optionValue="value"
-                                        class="w-full"
-                                        :class="{ 'border-red-500': form.errors.type }"
-                                    />
-                                </div>
-
-                                <!-- Cantidad -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Cantidad *
-                                    </label>
-                                    <InputNumber
-                                        v-model="form.quantity"
-                                        class="w-full"
-                                        :class="{ 'border-red-500': form.errors.quantity }"
-                                        :min="-10000"
-                                        :max="10000"
-                                    />
-                                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                        Usa números negativos para reducir stock
-                                    </p>
-                                    <span v-if="form.errors.quantity" class="text-red-500 text-sm">{{ form.errors.quantity }}</span>
-                                </div>
-
-                                <!-- Referencia -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Referencia
-                                    </label>
-                                    <Textarea
-                                        v-model="form.reference"
-                                        rows="2"
-                                        class="w-full"
-                                        placeholder="Número de documento, orden, etc."
-                                    />
-                                </div>
-
-                                <!-- Motivo -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Motivo *
-                                    </label>
+                                <FormField 
+                                    label="Motivo del Ajuste" 
+                                    :required="true" 
+                                    :error="form.errors.reason"
+                                    helpText="Explique brevemente por qué se realiza este cambio">
                                     <Textarea
                                         v-model="form.reason"
                                         rows="3"
                                         class="w-full"
-                                        placeholder="Describe el motivo del ajuste"
-                                        :class="{ 'border-red-500': form.errors.reason }"
-                                    />
-                                    <span v-if="form.errors.reason" class="text-red-500 text-sm">{{ form.errors.reason }}</span>
-                                </div>
+                                        placeholder="Describa el motivo del ajuste..."
+                                        :class="{ 'p-invalid': form.errors.reason }"
+                                    ></Textarea>
+                                </FormField>
                             </div>
                         </template>
                         <template #footer>
-                            <div class="flex justify-end gap-2">
+                            <div class="flex justify-end gap-3 mt-4">
                                 <Link :href="route('inventory.movements')">
-                                    <Button label="Cancelar" severity="secondary" />
+                                    <Button label="Cancelar" severity="danger" text :disabled="form.processing"></Button>
                                 </Link>
                                 <Button
                                     label="Guardar Ajuste"
                                     icon="pi pi-save"
+                                    severity="success"
                                     type="submit"
                                     :loading="form.processing"
-                                />
+                                    :disabled="form.processing"
+                                ></Button>
                             </div>
                         </template>
                     </Card>
                 </form>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Actualizando niveles de stock..." 
+        />
     </AuthenticatedLayout>
 </template>

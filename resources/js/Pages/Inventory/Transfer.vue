@@ -7,6 +7,7 @@ import Dropdown from 'primevue/dropdown';
 import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import Button from 'primevue/button';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
 
 const props = defineProps({
     products: Array,
@@ -30,7 +31,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Transferir Stock" />
+    <Head title="Transferir Stock" ></Head>
 
     <AuthenticatedLayout>
         <template #header>
@@ -39,7 +40,7 @@ const submit = () => {
                     Transferir Stock entre Almacenes
                 </h2>
                 <Link :href="route('inventory.movements')">
-                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" />
+                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" ></Button>
                 </Link>
             </div>
         </template>
@@ -132,7 +133,7 @@ const submit = () => {
                                         rows="2"
                                         class="w-full"
                                         placeholder="Número de guía, orden, etc."
-                                    />
+                                    ></Textarea>
                                 </div>
 
                                 <!-- Notas -->
@@ -145,26 +146,32 @@ const submit = () => {
                                         rows="3"
                                         class="w-full"
                                         placeholder="Observaciones adicionales"
-                                    />
+                                    ></Textarea>
                                 </div>
                             </div>
                         </template>
                         <template #footer>
                             <div class="flex justify-end gap-2">
                                 <Link :href="route('inventory.movements')">
-                                    <Button label="Cancelar" severity="secondary" />
+                                    <Button label="Cancelar" severity="secondary" ></Button>
                                 </Link>
                                 <Button
                                     label="Realizar Transferencia"
                                     icon="pi pi-arrow-right-arrow-left"
                                     type="submit"
                                     :loading="form.processing"
-                                />
+                                    :disabled="form.processing"
+                                ></Button>
                             </div>
                         </template>
                     </Card>
                 </form>
             </div>
         </div>
+        <LoadingSpinner 
+            :show="form.processing" 
+            overlay 
+            message="Actualizando niveles de stock..." 
+        />
     </AuthenticatedLayout>
 </template>

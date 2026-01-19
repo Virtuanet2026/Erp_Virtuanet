@@ -63,7 +63,7 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
-    public function stock(): HasMany
+    public function stocks(): HasMany
     {
         return $this->hasMany(ProductStock::class);
     }
@@ -75,7 +75,7 @@ class Product extends Model
 
     public function getTotalStock(): int
     {
-        return $this->stock()->sum('quantity');
+        return $this->stocks()->sum('quantity');
     }
 
     public function isLowStock(): bool
