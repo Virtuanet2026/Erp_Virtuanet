@@ -65,13 +65,14 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'product_id' => 'required|exists:products,id',
             'warehouse_id' => 'required|exists:warehouses,id',
-            'quantity' => 'required|integer',
+            'quantity' => 'required|numeric', // Cambié integer por numeric por si vendes Paltas por kilo (9.50)
             'type' => 'required|in:ajuste,entrada,salida,merma',
             'reason' => 'required|string',
             'reference' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($validated, $request) {
+        DB::transaction(function () use ($validated) {
+            // 1. Buscamos o creamos el registro en la bodega
             $stock = ProductStock::firstOrCreate(
                 [
                     'product_id' => $validated['product_id'],
@@ -81,15 +82,27 @@ class InventoryController extends Controller
             );
 
             $previousStock = $stock->quantity;
-            $newStock = $previousStock + $validated['quantity'];
+            $adjustmentQuantity = floatval($validated['quantity']); // La cantidad que el usuario ingresó
+
+            // 2. Calculamos el nuevo stock para la bodega
+            $newStock = $previousStock + $adjustmentQuantity;
             $stock->update(['quantity' => $newStock]);
 
+            // --- EL CORAZÓN DE LA SOLUCIÓN: Sincronizar con la tabla Products ---
+            $product = Product::find($validated['product_id']);
+            if ($product) {
+                // Sumamos (o restamos si es negativo) al total general que ve el front
+                $product->increment('total_stock', $adjustmentQuantity);
+            }
+            // ------------------------------------------------------------------
+
+            // 3. Registramos el movimiento en el historial
             InventoryMovement::create([
                 'product_id' => $validated['product_id'],
                 'warehouse_id' => $validated['warehouse_id'],
                 'user_id' => Auth::id(),
                 'type' => $validated['type'],
-                'quantity' => $validated['quantity'],
+                'quantity' => $adjustmentQuantity,
                 'previous_stock' => $previousStock,
                 'new_stock' => $newStock,
                 'reference' => $validated['reference'] ?? null,

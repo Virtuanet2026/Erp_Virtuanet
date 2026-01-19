@@ -52,10 +52,10 @@ class ProductController extends Controller
         $products = $query->latest()->paginate(15);
 
         // Calcular y agregar el stock total de todos los almacenes
-        $products->getCollection()->transform(function ($product) {
-            $product->total_stock = $product->stocks->sum('quantity');
-            return $product;
-        });
+        //$products->getCollection()->transform(function ($product) {
+            //$product->total_stock = $product->stocks->sum('quantity');
+            //return $product;
+        //});
 
         return Inertia::render('Products/Index', [
             'products' => $products,
@@ -153,7 +153,7 @@ class ProductController extends Controller
 
         return Inertia::render('Products/Show', [
             'product' => $product,
-            'total_stocks' => $product->stock->sum('quantity'),
+            'total_stocks' => $product->total_stock,
         ]);
     }
 

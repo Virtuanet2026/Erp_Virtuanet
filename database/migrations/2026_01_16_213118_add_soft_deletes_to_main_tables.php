@@ -11,11 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('main_tables', function (Blueprint $table) {
-        Schema::table('products', fn (Blueprint $table) => $table->softDeletes());
-        Schema::table('customers', fn (Blueprint $table) => $table->softDeletes());
-        Schema::table('sales', fn (Blueprint $table) => $table->softDeletes());
-        });
+        //Schema::table('main_tables', function (Blueprint $table) {
+        //Schema::table('products', fn (Blueprint $table) => $table->softDeletes());
+        //Schema::table('customers', fn (Blueprint $table) => $table->softDeletes());
+        //Schema::table('sales', fn (Blueprint $table) => $table->softDeletes());
+        //});
     }
 
     /**

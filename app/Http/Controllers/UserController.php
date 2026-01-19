@@ -9,6 +9,7 @@ use Inertia\Inertia;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -162,20 +163,39 @@ class UserController extends Controller
      */
     public function destroy(User $user, Request $request)
     {
-        ActivityLog::create([
-            'user_id' => Auth::id(),
-            'company_id' => Auth::user()->company_id,
-            'action' => 'delete',
-            'module' => 'users',
-            'description' => "Usuario {$user->name} eliminado",
-            'old_values' => $user->toArray(),
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+        // Iniciamos la transacción: Todo o nada
+        DB::beginTransaction();
 
-        $user->delete();
+        try {
+            // 1. Registro de Actividad
+            ActivityLog::create([
+                'user_id' => Auth::id(),
+                'company_id' => Auth::user()->company_id,
+                'action' => 'delete',
+                'module' => 'users',
+                'description' => "Usuario {$user->name} desactivado (Soft Delete)",
+                'old_values' => $user->toArray(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+            // 2. Eliminación lógica (Soft Delete)
+            // Gracias al trait SoftDeletes en el modelo, esto solo llenará deleted_at
+            $user->delete();
 
-        return redirect()->route('users.index')
-            ->with('success', 'Usuario eliminado exitosamente');
+            // Si ambas operaciones son exitosas, confirmamos en la DB
+            DB::commit();
+
+            return redirect()->route('users.index')
+                ->with('success', 'Usuario desactivado exitosamente.');
+
+        } catch (\Exception $e) {
+            // Si algo falla, el log no se crea y el usuario no se toca
+            DB::rollBack();
+
+            Log::error("Error desactivando usuario ID {$user->id}: " . $e->getMessage());
+
+            return redirect()->route('users.index')
+                ->with('error', 'No se pudo desactivar el usuario debido a un error de integridad.');
+        }
     }
 }
