@@ -6,13 +6,35 @@ import Card from 'primevue/card';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import apexcharts from 'vue3-apexcharts';
-
+import Calendar from 'primevue/calendar'; //nuevo
+import { router } from '@inertiajs/vue3'; //nuevo      
+//nueva const
 const props = defineProps({
     kpis: Object,
     recentActivity: Array,
     charts: Object,
     filters: Object,
 });
+// Filtros de fecha
+const selectedDates = ref([
+    props.filters?.start_date ? new Date(props.filters.start_date) : new Date(),
+    props.filters?.end_date ? new Date(props.filters.end_date) : new Date()
+]);
+
+// Función para aplicar filtros
+const applyFilters = () => {
+    if (selectedDates.value && selectedDates.value.length === 2 && selectedDates.value[0] && selectedDates.value[1]) {
+        router.visit('/dashboard', {
+            method: 'get',
+            data: {
+                start_date: selectedDates.value[0].toISOString().split('T')[0],
+                end_date: selectedDates.value[1].toISOString().split('T')[0]
+            },
+            preserveState: true,
+            preserveScroll: true
+        });
+    }
+};
 
 // Configuración del gráfico de ventas por día
 const activityChartOptions = ref({
@@ -106,13 +128,43 @@ const moduleChartSeries = ref(
     <Head title="Dashboard" />
 
     <AuthenticatedLayout>
+            <!--
+    <template #header>
+        <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                Dashboard
+            </h2>
+        </div>
+    </template>
+    -->
         <template #header>
-            <div class="flex items-center justify-between">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                    Dashboard
-                </h2>
-            </div>
-        </template>
+    <div class="flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
+            Dashboard
+        </h2>
+        
+        <!-- 📅 Selector de fechas con botón filtrar -->
+        <div class="flex items-center gap-3">
+            <Calendar 
+                v-model="selectedDates" 
+                selectionMode="range" 
+                dateFormat="dd/mm/yy"
+                :manualInput="false"
+                showButtonBar
+                placeholder="Seleccionar rango de fechas"
+                class="w-80"
+            />
+            <button 
+                @click="applyFilters"
+                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            >
+                <i class="pi pi-filter mr-2"></i>
+                Filtrar
+            </button>
+        </div>
+    </div>
+</template>
+
 
         <div class="py-8">
             <div class="mx-auto max-w-7xl sm:px-6 lg:px-8 space-y-6">
