@@ -120,8 +120,79 @@ const moduleChartOptions = ref({
 });
 
 const moduleChartSeries = ref(
-    props.charts.activityByModule?.map(item => item.count) || []
+    props.charts.activityByModule?.map(item => item.count) || []   
 );
+// Configuración del gráfico de comparación mes a mes
+const comparisonChartOptions = ref({
+    chart: {
+        type: 'bar',
+        height: 350,
+        toolbar: {
+            show: false
+        },
+        background: 'transparent'
+    },
+    theme: {
+        mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+    },
+    plotOptions: {
+        bar: {
+            horizontal: false,
+            columnWidth: '55%',
+            borderRadius: 8,
+        },
+    },
+    dataLabels: {
+        enabled: true,
+        formatter: function(value) {
+            return 'S/ ' + value.toFixed(2);
+        },
+        style: {
+            colors: ['#fff']
+        }
+    },
+    xaxis: {
+        categories: [
+            props.charts.monthComparison?.previous?.month || 'Mes Anterior',
+            props.charts.monthComparison?.current?.month || 'Mes Actual'
+        ],
+        labels: {
+            style: {
+                colors: '#9ca3af'
+            }
+        }
+    },
+    yaxis: {
+        labels: {
+            style: {
+                colors: '#9ca3af'
+            },
+            formatter: function(value) {
+                return 'S/ ' + value.toFixed(2);
+            }
+        }
+    },
+    colors: ['#6366f1'],
+    grid: {
+        borderColor: '#374151'
+    },
+    tooltip: {
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        y: {
+            formatter: function(value) {
+                return 'S/ ' + value.toFixed(2);
+            }
+        }
+    }
+});
+
+const comparisonChartSeries = ref([{
+    name: 'Ventas',
+    data: [
+        props.charts.monthComparison?.previous?.sales || 0,
+        props.charts.monthComparison?.current?.sales || 0
+    ]
+}]);
 </script>
 
 <template>
@@ -319,6 +390,30 @@ const moduleChartSeries = ref(
                                 height="350" 
                                 :options="moduleChartOptions" 
                                 :series="moduleChartSeries"
+                            ></apexcharts>
+                        </div>
+                    </div>
+                                        <!-- Comparación Mes a Mes -->
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                        <div class="p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                    <i class="pi pi-chart-bar mr-2 text-indigo-500"></i>
+                                    Comparación Mes a Mes
+                                </h3>
+                                <span 
+                                    v-if="charts.monthComparison" 
+                                    class="px-3 py-1 rounded-full text-sm font-semibold"
+                                    :class="charts.monthComparison.growth >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
+                                >
+                                    {{ charts.monthComparison.growth >= 0 ? '+' : '' }}{{ Number(charts.monthComparison.growth).toFixed(1) }}%
+                                </span>
+                            </div>
+                            <apexcharts 
+                                type="bar" 
+                                height="350" 
+                                :options="comparisonChartOptions" 
+                                :series="comparisonChartSeries"
                             ></apexcharts>
                         </div>
                     </div>

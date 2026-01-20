@@ -82,7 +82,27 @@ class DashboardController extends Controller
 
         $grossProfit = $totalRevenue - $totalCost;
         $profitMargin = $totalRevenue > 0 ? ($grossProfit / $totalRevenue) * 100 : 0;
+        // Comparación mes a mes (mes actual vs mes anterior)
+        $currentMonthStart = Carbon::now()->startOfMonth();
+        $currentMonthEnd = Carbon::now()->endOfMonth();
+        $previousMonthStart = Carbon::now()->subMonth()->startOfMonth();
+        $previousMonthEnd = Carbon::now()->subMonth()->endOfMonth();
 
+        $currentMonthSales = Sale::where('company_id', $companyId)
+            ->where('status', 'confirmed')
+            ->whereBetween('sale_date', [$currentMonthStart, $currentMonthEnd])
+            ->sum('total');
+
+        $previousMonthSales = Sale::where('company_id', $companyId)
+            ->where('status', 'confirmed')
+            ->whereBetween('sale_date', [$previousMonthStart, $previousMonthEnd])
+            ->sum('total');
+
+        // Calcular porcentaje de cambio
+        $monthlyGrowth = 0;
+        if ($previousMonthSales > 0) {
+            $monthlyGrowth = (($currentMonthSales - $previousMonthSales) / $previousMonthSales) * 100;
+        }
         // Ventas por día (últimos 30 días)
         $salesByDay = Sale::select(
                 DB::raw('DATE(sale_date) as date'),
@@ -136,6 +156,17 @@ class DashboardController extends Controller
             'charts' => [
                 'salesByDay' => $salesByDay,
                 'activityByModule' => $activityByModule,
+                'monthComparison' => [
+                'current' => [
+                    'month' => $currentMonthStart->format('F Y'),
+                    'sales' => $currentMonthSales,
+                ],
+                'previous' => [
+                    'month' => $previousMonthStart->format('F Y'),
+                    'sales' => $previousMonthSales,
+                ],
+                'growth' => $monthlyGrowth,
+                ],
             ],
             'filters' => [
                 'start_date' => $startDate,
