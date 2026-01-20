@@ -199,43 +199,33 @@ const comparisonChartSeries = ref([{
     <Head title="Dashboard" />
 
     <AuthenticatedLayout>
-            <!--
-    <template #header>
-        <div class="flex items-center justify-between">
-            <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                Dashboard
-            </h2>
-        </div>
-    </template>
-    -->
         <template #header>
-    <div class="flex items-center justify-between">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-            Dashboard
-        </h2>
-        
-        <!-- 📅 Selector de fechas con botón filtrar -->
-        <div class="flex items-center gap-3">
-            <Calendar 
-                v-model="selectedDates" 
-                selectionMode="range" 
-                dateFormat="dd/mm/yy"
-                :manualInput="false"
-                showButtonBar
-                placeholder="Seleccionar rango de fechas"
-                class="w-80"
-            />
-            <button 
-                @click="applyFilters"
-                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-                <i class="pi pi-filter mr-2"></i>
-                Filtrar
-            </button>
-        </div>
-    </div>
-</template>
-
+            <div class="flex items-center justify-between">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                    Dashboard
+                </h2>
+                
+                <!-- 📅 Selector de fechas con botón filtrar -->
+                <div class="flex items-center gap-3">
+                    <Calendar 
+                        v-model="selectedDates" 
+                        selectionMode="range" 
+                        dateFormat="dd/mm/yy"
+                        :manualInput="false"
+                        showButtonBar
+                        placeholder="Seleccionar rango de fechas"
+                        class="w-80"
+                    />
+                    <button 
+                        @click="applyFilters"
+                        class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                    >
+                        <i class="pi pi-filter mr-2"></i>
+                        Filtrar
+                    </button>
+                </div>
+            </div>
+        </template>
 
         <div class="py-8">
             <div class="mx-auto max-w-7xl sm:px-6 lg:px-8 space-y-6">
@@ -419,6 +409,62 @@ const comparisonChartSeries = ref([{
                     </div>
                 </div>
 
+                <!-- Top Clientes y Productos -->
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <!-- Top 5 Clientes -->
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                        <div class="p-6">
+                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                                <i class="pi pi-users mr-2 text-blue-500"></i>
+                                Top 5 Clientes
+                            </h3>
+                            <DataTable 
+                                :value="kpis.rankings?.topCustomers || []" 
+                                stripedRows
+                            >
+                                <Column field="name" header="Cliente" style="min-width: 200px"></Column>
+                                <Column field="total_sales" header="Total Ventas" style="min-width: 150px">
+                                    <template #body="slotProps">
+                                        <span class="font-semibold text-green-600">
+                                            S/ {{ Number(slotProps.data.total_sales).toFixed(2) }}
+                                        </span>
+                                    </template>
+                                </Column>
+                            </DataTable>
+                        </div>
+                    </div>
+
+                    <!-- Top 5 Productos -->
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                        <div class="p-6">
+                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                                <i class="pi pi-box mr-2 text-purple-500"></i>
+                                Top 5 Productos
+                            </h3>
+                            <DataTable 
+                                :value="kpis.rankings?.topProducts || []" 
+                                stripedRows
+                            >
+                                <Column field="name" header="Producto" style="min-width: 200px"></Column>
+                                <Column field="total_quantity" header="Cantidad" style="min-width: 100px">
+                                    <template #body="slotProps">
+                                        <span class="font-semibold text-blue-600">
+                                            {{ slotProps.data.total_quantity }}
+                                        </span>
+                                    </template>
+                                </Column>
+                                <Column field="total_sales" header="Total Ventas" style="min-width: 150px">
+                                    <template #body="slotProps">
+                                        <span class="font-semibold text-green-600">
+                                            S/ {{ Number(slotProps.data.total_sales).toFixed(2) }}
+                                        </span>
+                                    </template>
+                                </Column>
+                            </DataTable>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Actividad Reciente -->
                 <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
                     <div class="p-6">
@@ -479,6 +525,7 @@ const comparisonChartSeries = ref([{
                         </DataTable>
                     </div>
                 </div>
+
             </div>
         </div>
     </AuthenticatedLayout>

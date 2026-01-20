@@ -103,6 +103,29 @@ class DashboardController extends Controller
         if ($previousMonthSales > 0) {
             $monthlyGrowth = (($currentMonthSales - $previousMonthSales) / $previousMonthSales) * 100;
         }
+        // Top 5 clientes por ventas
+        $topCustomers = Sale::select('customers.name', DB::raw('SUM(sales.total) as total_sales'))
+            ->join('customers', 'sales.customer_id', '=', 'customers.id')
+            ->where('sales.company_id', $companyId)
+            ->where('sales.status', 'confirmed')
+            ->whereBetween('sales.sale_date', [$startDate, $endDate])
+            ->groupBy('customers.id', 'customers.name')
+            ->orderBy('total_sales', 'desc')
+            ->limit(5)
+            ->get();
+
+        // Top 5 productos más vendidos
+        $topProducts = DB::table('sale_items')
+            ->select('products.name', DB::raw('SUM(sale_items.quantity) as total_quantity'), DB::raw('SUM(sale_items.total) as total_sales'))
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+            ->join('products', 'sale_items.product_id', '=', 'products.id')
+            ->where('sales.company_id', $companyId)
+            ->where('sales.status', 'confirmed')
+            ->whereBetween('sales.sale_date', [$startDate, $endDate])
+            ->groupBy('products.id', 'products.name')
+            ->orderBy('total_sales', 'desc')
+            ->limit(5)
+            ->get();
         // Ventas por día (últimos 30 días)
         $salesByDay = Sale::select(
                 DB::raw('DATE(sale_date) as date'),
@@ -171,6 +194,10 @@ class DashboardController extends Controller
             'filters' => [
                 'start_date' => $startDate,
                 'end_date' => $endDate,
+            ],
+            'rankings' => [
+                'topCustomers' => $topCustomers,
+                'topProducts' => $topProducts,
             ]
         ]);
     }
