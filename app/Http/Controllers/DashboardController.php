@@ -65,6 +65,23 @@ class DashboardController extends Controller
             ->whereBetween('sale_date', [$startDate, $endDate])
             //->whereDate('sale_date', today())
             ->sum('total');
+        // KPIs de Rentabilidad
+        $totalRevenue = Sale::where('company_id', $companyId)
+            ->where('status', 'confirmed')
+            ->whereBetween('sale_date', [$startDate, $endDate])
+            ->sum('total');
+
+        $totalCost = DB::table('sale_items')
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+            ->join('products', 'sale_items.product_id', '=', 'products.id')
+            ->where('sales.company_id', $companyId)
+            ->where('sales.status', 'confirmed')
+            ->whereBetween('sales.sale_date', [$startDate, $endDate])
+            ->selectRaw('SUM(sale_items.quantity * products.cost_price) as total_cost')
+            ->value('total_cost') ?? 0;
+
+        $grossProfit = $totalRevenue - $totalCost;
+        $profitMargin = $totalRevenue > 0 ? ($grossProfit / $totalRevenue) * 100 : 0;
 
         // Ventas por día (últimos 30 días)
         $salesByDay = Sale::select(
@@ -110,6 +127,10 @@ class DashboardController extends Controller
                 //'totalSales' => $totalSales,
                 'monthlySales' => $monthlySales,
                 'pendingBalance' => $pendingBalance,
+                'totalRevenue' => $totalRevenue,
+                'totalCost' => $totalCost,
+                'grossProfit' => $grossProfit,
+                'profitMargin' => $profitMargin,
             ],
             'recentActivity' => $recentActivity,
             'charts' => [

@@ -229,9 +229,67 @@ const moduleChartSeries = ref(
                             </div>
                         </div>
                     </div>
-                </div>
+                    
+                    <!-- Ingresos Totales -->
+                    <div class="bg-gradient-to-br from-cyan-500 to-cyan-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
+                        <div class="p-6">
+                            <div class="flex items-center justify-between text-white">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium opacity-90 mb-1">Ingresos Totales</p>
+                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.totalRevenue || 0).toFixed(2) }}</h3>
+                                </div>
+                                <div class="text-5xl opacity-30">
+                                    <i class="pi pi-dollar"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-                <!-- Gráficos -->
+                    <!-- Costos Totales -->
+                    <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
+                        <div class="p-6">
+                            <div class="flex items-center justify-between text-white">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium opacity-90 mb-1">Costos Totales</p>
+                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.totalCost || 0).toFixed(2) }}</h3>
+                                </div>
+                                <div class="text-5xl opacity-30">
+                                    <i class="pi pi-minus-circle"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ganancia Bruta -->
+                    <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
+                        <div class="p-6">
+                            <div class="flex items-center justify-between text-white">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium opacity-90 mb-1">Ganancia Bruta</p>
+                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.grossProfit || 0).toFixed(2) }}</h3>
+                                </div>
+                                <div class="text-5xl opacity-30">
+                                    <i class="pi pi-chart-line"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Margen de Ganancia -->
+                    <div class="bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
+                        <div class="p-6">
+                            <div class="flex items-center justify-between text-white">
+                                <div class="flex-1">
+                                    <p class="text-sm font-medium opacity-90 mb-1">Margen de Ganancia</p>
+                                    <h3 class="text-4xl font-bold">{{ Number(kpis.profitMargin || 0).toFixed(1) }}%</h3>
+                                </div>
+                                <div class="text-5xl opacity-30">
+                                    <i class="pi pi-percentage"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Ventas por Día -->
                     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
