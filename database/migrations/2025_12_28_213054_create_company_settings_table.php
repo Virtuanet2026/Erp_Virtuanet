@@ -54,9 +54,6 @@ return new class extends Migration
             $table->string('backup_frequency')->default('weekly'); // daily, weekly, monthly
             
             $table->timestamps();
-            
-            // Índices
-            $table->index('company_id');
         });
     }
 
