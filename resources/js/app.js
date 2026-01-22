@@ -6,44 +6,46 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
-// Configuración de PrimeVue
 import PrimeVue from 'primevue/config';
 import Aura from '@primevue/themes/aura';
 import 'primeicons/primeicons.css';
+
 import ConfirmationService from 'primevue/confirmationservice';
+import ConfirmDialog from 'primevue/confirmdialog';
 import ToastService from 'primevue/toastservice';
 import Toast from 'primevue/toast';
-
-// Configuración de ApexCharts
-import VueApexCharts from 'vue3-apexcharts';
 
 const appName = import.meta.env.VITE_APP_NAME || 'ERP Teknobyte';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
+
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.vue`,
-            import.meta.glob('./Pages/**/*.vue'),
+            import.meta.glob('./Pages/**/*.vue')
         ),
+
     setup({ el, App, props, plugin }) {
-        return createApp({ render: () => h(App, props) })
+        const vueApp = createApp({
+            render: () => h(App, props),
+        });
+
+        vueApp
             .use(plugin)
             .use(ZiggyVue)
             .use(PrimeVue, {
                 theme: {
                     preset: Aura,
-                    options: {
-                        darkModeSelector: '.dark',
-                    }
-                }
+                },
             })
             .use(ConfirmationService)
             .use(ToastService)
-            .use(VueApexCharts)
+            .component('ConfirmDialog', ConfirmDialog)
             .component('Toast', Toast)
             .mount(el);
     },
+
     progress: {
         color: '#3b82f6',
     },

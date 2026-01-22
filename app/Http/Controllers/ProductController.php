@@ -7,74 +7,125 @@ use App\Models\Category;
 use App\Models\ProductStock;
 use App\Models\Warehouse;
 use App\Models\InventoryMovement;
+use App\Models\CompanySetting;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+
 class ProductController extends Controller
 {
     public function index(Request $request)
-    {
-        $query = Product::with(['category', 'stock.warehouse'])
-            ->when(Auth::user()->company_id, function ($q) {
-                $q->where('company_id', Auth::user()->company_id);
-            });
+{
+    $query = Product::query()
+        ->with('category')
+            ->with('stock')
+        ->where('company_id', Auth::user()->company_id);
 
-        // Filtros
-        if ($request->search) {
-            $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('sku', 'like', "%{$request->search}%")
-                  ->orWhere('barcode', 'like', "%{$request->search}%");
-            });
-        }
+    // -------------------------
+    // BÚSQUEDA TEXTO
+    // -------------------------
+    if ($request->filled('search')) {
+        $search = $request->search;
 
-        if ($request->category_id) {
-            $query->where('category_id', $request->category_id);
-        }
-
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->is_active);
-        }
-
-        if ($request->low_stock) {
-            $query->whereHas('stock', function ($q) {
-                $q->havingRaw('SUM(quantity) <= products.min_stock');
-            });
-        }
-
-        $products = $query->latest()->paginate(15);
-
-        // Calcular y agregar el stock total de todos los almacenes
-        $products->getCollection()->transform(function ($product) {
-            $product->total_stock = $product->stock->sum('quantity');
-            return $product;
+        $query->where(function ($q) use ($search) {
+            $q->where('name', 'like', "%{$search}%")
+              ->orWhere('sku', 'like', "%{$search}%")
+              ->orWhere('barcode', 'like', "%{$search}%");
         });
-
-        return Inertia::render('Products/Index', [
-            'products' => $products,
-            'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
-            'filters' => $request->only(['search', 'category_id', 'is_active', 'low_stock']),
-            'stats' => [
-                'total' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->count(),
-                'active' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->where('is_active', true)->count(),
-                'low_stock' => Product::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))
-                    ->whereHas('stock', function ($q) {
-                        $q->select('product_id')
-                          ->groupBy('product_id')
-                          ->havingRaw('SUM(quantity) <= products.min_stock');
-                    })->count(),
-            ]
-        ]);
     }
+
+    // -------------------------
+    // FILTRO CATEGORÍA
+    // -------------------------
+    if ($request->filled('category_id')) {
+        $query->where('category_id', (int) $request->category_id);
+    }
+
+    // -------------------------
+    // FILTRO PRECIO
+    // -------------------------
+    if ($request->filled('min_price')) {
+        $query->where('sale_price', '>=', (float) $request->min_price);
+    }
+
+    if ($request->filled('max_price')) {
+        $query->where('sale_price', '<=', (float) $request->max_price);
+    }
+
+    // -------------------------
+    // FILTRO ESTADO (FIX)
+    // -------------------------
+    if ($request->filled('is_active')) {
+        $query->where('is_active', $request->boolean('is_active'));
+    }
+
+    // -------------------------
+    // FILTRO STOCK BAJO (SIN withSum)
+    // -------------------------
+    if ($request->boolean('low_stock')) {
+        $settings = CompanySetting::where('company_id', Auth::user()->company_id)->first();
+        $threshold = $settings ? $settings->low_stock_threshold : 0;
+        $productTable = (new Product)->getTable();
+        $stockTable = (new ProductStock)->getTable();
+
+        $query->where('track_stock', true)->whereRaw(
+            "(SELECT COALESCE(SUM(quantity),0) 
+              FROM {$stockTable} 
+              WHERE {$stockTable}.product_id = {$productTable}.id
+            ) <= (CASE WHEN COALESCE({$productTable}.min_stock, 0) > 0 THEN {$productTable}.min_stock ELSE ? END)",
+            [$threshold]
+        );
+    }
+
+    // -------------------------
+    // PAGINACIÓN
+    // -------------------------
+    $products = $query
+        ->orderByDesc('created_at')
+        ->paginate(15)
+        ->withQueryString();
+
+    // -------------------------
+    // NORMALIZACIÓN PARA VUE
+    // -------------------------
+    $products->getCollection()->transform(function ($product) {
+    return [
+        'id' => $product->id,
+        'name' => $product->name,
+        'price' => (float) ($product->sale_price ?? 0),
+        'stock' => (int) $product->getTotalStock(),
+        'min_stock' => (int) ($product->min_stock ?? 0),
+        'active' => (bool) $product->is_active,
+        'category' => $product->category
+            ? ['name' => $product->category->name]
+            : null,
+        ];
+    });
+
+    return Inertia::render('Products/Index', [
+        'products' => $products,
+        'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
+        'filters' => $request->only([
+            'search',
+            'category_id',
+            'min_price',
+            'max_price',
+            'is_active',
+            'low_stock',
+        ]),
+    ]);
+}
+
 
     public function create()
     {
         return Inertia::render('Products/Create', [
             'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
-            'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
+            'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)
+                ->where('is_active', true)->get(),
         ]);
     }
 
@@ -102,7 +153,7 @@ class ProductController extends Controller
             ...$validated,
         ]);
 
-        // Crear el stock inicial en todos los almacenes seleccionados
+        // Stock inicial
         if ($request->has('initial_stock')) {
             foreach ($request->initial_stock as $warehouse_id => $quantity) {
                 if ($quantity > 0) {
@@ -112,7 +163,6 @@ class ProductController extends Controller
                         'quantity' => $quantity,
                     ]);
 
-                    // Registrar el movimiento inicial en el inventario
                     InventoryMovement::create([
                         'product_id' => $product->id,
                         'warehouse_id' => $warehouse_id,
@@ -141,18 +191,6 @@ class ProductController extends Controller
             ->with('success', 'Producto creado exitosamente');
     }
 
-    public function show(Product $product)
-    {
-        $product->load(['category', 'stock.warehouse', 'movements' => function ($q) {
-            $q->with(['user', 'warehouse'])->latest()->limit(20);
-        }]);
-
-        return Inertia::render('Products/Show', [
-            'product' => $product,
-            'total_stock' => $product->stock->sum('quantity'),
-        ]);
-    }
-
     public function edit(Product $product)
     {
         $product->load('stock');
@@ -160,7 +198,8 @@ class ProductController extends Controller
         return Inertia::render('Products/Edit', [
             'product' => $product,
             'categories' => Category::where('company_id', Auth::user()->company_id)->get(),
-            'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
+            'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)
+                ->where('is_active', true)->get(),
         ]);
     }
 
@@ -204,21 +243,33 @@ class ProductController extends Controller
     }
 
     public function destroy(Product $product, Request $request)
-    {
+{
+    if ($product->company_id !== auth()->user()->company_id) {
+        abort(403);
+    }
+
+    if ($product->getTotalStock() > 0) {
+        return back()->with('error', 'No se puede eliminar el producto porque tiene stock disponible.');
+    }
+
+    DB::transaction(function () use ($product, $request) {
+
         ActivityLog::create([
-            'user_id' => Auth::id(),
-            'company_id' => Auth::user()->company_id,
-            'action' => 'delete',
-            'module' => 'products',
-            'description' => "Producto {$product->name} eliminado",
+            'user_id'    => auth()->id(),
+            'company_id' => auth()->user()->company_id,
+            'action'     => 'delete',
+            'module'     => 'products',
+            'description'=> "Producto {$product->name} eliminado",
             'old_values' => $product->toArray(),
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
         ]);
 
         $product->delete();
+    });
 
-        return redirect()->route('products.index')
-            ->with('success', 'Producto eliminado exitosamente');
-    }
+    return redirect()
+        ->route('products.index')
+        ->with('success', 'Producto eliminado exitosamente');
+}
 }
