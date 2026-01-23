@@ -12,9 +12,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-
+/**
+ * Controlador para la gestión de Recepciones de Mercadería.
+ * Administra la entrada física de productos a los almacenes, vinculándolos con 
+ * Órdenes de Compra confirmadas. Actualiza los niveles de stock de forma 
+ * atómica y genera los movimientos de inventario correspondientes.
+ */
 class ReceptionController extends Controller
 {
+    /**
+     * Muestra el listado de recepciones registradas para la empresa.
+     * @param  \Illuminate\Http\Request  $request Filtros: search, status, date_from, date_to.
+     * @return \Inertia\Response Vista Receptions/Index con KPIs de recepción.
+     */
     public function index(Request $request)
     {
         $query = Reception::with(['purchaseOrder.supplier', 'warehouse', 'user'])
@@ -64,7 +74,11 @@ class ReceptionController extends Controller
             'filters' => $request->only(['search', 'status', 'date_from', 'date_to']),
         ]);
     }
-
+    /**
+     * Prepara el formulario de nueva recepción cargando órdenes de compra pendientes.
+     * @param  \Illuminate\Http\Request  $request Puede incluir purchase_order_id para pre-selección.
+     * @return \Inertia\Response
+     */
     public function create(Request $request)
     {
         $purchaseOrderId = $request->query('purchase_order_id');
@@ -82,7 +96,18 @@ class ReceptionController extends Controller
             'selectedPurchaseOrderId' => $purchaseOrderId,
         ]);
     }
-
+    /**
+     * Procesa y almacena una nueva recepción de mercadería.
+     * Ejecuta un flujo transaccional que:
+     * 1. Genera el correlativo de recepción.
+     * 2. Incrementa las cantidades recibidas en la Orden de Compra.
+     * 3. Actualiza el stock físico en el almacén destino.
+     * 4. Registra el movimiento en el historial de inventario (Kardex).
+     * 5. Actualiza el estado de la Orden de Compra si se recibió el 100%.
+     * @param  \Illuminate\Http\Request  $request Datos de la recepción e ítems recibidos.
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error en la actualización de inventario o integridad de datos.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -206,7 +231,11 @@ class ReceptionController extends Controller
             return back()->withErrors(['error' => 'Error al crear la recepción: ' . $e->getMessage()]);
         }
     }
-
+    /**
+     * Muestra el detalle técnico de una recepción específica.
+     * @param  \App\Models\Reception  $reception
+     * @return \Inertia\Response
+     */
     public function show(Reception $reception)
     {
         $reception->load([
@@ -221,7 +250,12 @@ class ReceptionController extends Controller
             'reception' => $reception,
         ]);
     }
-
+    /**
+     * Elimina una recepción si su estado lo permite (borrador/pendiente).
+     * @param  \App\Models\Reception  $reception
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(Reception $reception, Request $request)
     {
         if ($reception->status === 'completed') {

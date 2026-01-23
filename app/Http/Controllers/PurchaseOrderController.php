@@ -13,9 +13,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-
+/**
+ * Controlador para la gestión del ciclo de compra y abastecimiento.
+ * Se encarga de la generación de órdenes de compra, control de estados (borrador, confirmado, recibido),
+ * integración con cuentas por pagar y registro de auditoría.
+ */
 class PurchaseOrderController extends Controller
 {
+    /**
+     * Muestra el listado de órdenes de compra con filtros de búsqueda y KPIs financieros.
+     * @param  \Illuminate\Http\Request  $request Filtros: search, status, payment_status, dates.
+     * @return \Inertia\Response Renderiza la vista PurchaseOrders/Index con estadísticas de compra.
+     */
     public function index(Request $request)
     {
         $query = PurchaseOrder::with(['supplier', 'user', 'warehouse'])
@@ -78,7 +87,10 @@ class PurchaseOrderController extends Controller
             'filters' => $request->only(['search', 'document_type', 'payment_status', 'status', 'date_from', 'date_to']),
         ]);
     }
-
+    /**
+     * Prepara los datos necesarios (Proveedores, Bodegas, Productos) para crear una nueva orden.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         $suppliers = Supplier::where('company_id', Auth::user()->company_id)
@@ -102,7 +114,13 @@ class PurchaseOrderController extends Controller
             'products' => $products,
         ]);
     }
-
+    /**
+     * Almacena una nueva orden de compra en estado borrador.
+     * Calcula subtotales, impuestos y costos de envío de forma atómica.
+     * @param  \Illuminate\Http\Request  $request Datos validados de la orden e ítems.
+     * @return \Illuminate\Http\RedirectResponse Redirección al detalle de la orden.
+     * @throws \Exception Si ocurre un error durante la persistencia de los ítems.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -237,7 +255,11 @@ class PurchaseOrderController extends Controller
             return back()->withErrors(['error' => 'Error al crear la orden de compra: ' . $e->getMessage()]);
         }
     }
-
+    /**
+     * Muestra el detalle completo de una orden de compra y sus ítems relacionados.
+     * @param  \App\Models\PurchaseOrder  $purchaseOrder
+     * @return \Inertia\Response
+     */
     public function show(PurchaseOrder $purchaseOrder)
     {
         $purchaseOrder->load(['supplier', 'warehouse', 'user', 'items.product']);
@@ -246,7 +268,11 @@ class PurchaseOrderController extends Controller
             'purchaseOrder' => $purchaseOrder,
         ]);
     }
-
+    /**
+     * Prepara el formulario de edición, validando que la orden no esté confirmada/recibida.
+     * @param  \App\Models\PurchaseOrder  $purchaseOrder
+     * @return \Inertia\Response|\Illuminate\Http\RedirectResponse
+     */
     public function edit(PurchaseOrder $purchaseOrder)
     {
         if (!$purchaseOrder->isPending() && !$purchaseOrder->status === 'draft') {
@@ -277,7 +303,12 @@ class PurchaseOrderController extends Controller
             'products' => $products,
         ]);
     }
-
+    /**
+     * Elimina una orden de compra del sistema si su estado lo permite.
+     * @param  \App\Models\PurchaseOrder  $purchaseOrder
+     * @param  \Illuminate\Http\Request  $request Para registro de IP en log.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(PurchaseOrder $purchaseOrder, Request $request)
     {
         if ($purchaseOrder->status === 'confirmed' || $purchaseOrder->status === 'received') {
@@ -300,7 +331,14 @@ class PurchaseOrderController extends Controller
         return redirect()->route('purchase-orders.index')
             ->with('success', 'Orden de compra eliminada exitosamente');
     }
-
+    /**
+     * Confirma la orden de compra, afecta el saldo del proveedor y genera cuentas por pagar.
+     * Cambia el estado de 'draft' a 'confirmed' y dispara la lógica de crédito si aplica.
+     * @param  \App\Models\PurchaseOrder  $purchaseOrder
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si falla la creación de la cuenta por pagar o el incremento de saldo.
+     */
     public function confirm(PurchaseOrder $purchaseOrder, Request $request)
     {
         if ($purchaseOrder->status !== 'draft' && $purchaseOrder->status !== 'pending') {
@@ -362,7 +400,12 @@ class PurchaseOrderController extends Controller
             return back()->withErrors(['error' => 'Error al confirmar la orden: ' . $e->getMessage()]);
         }
     }
-
+    /**
+     * Cancela una orden de compra confirmada, siempre que no haya sido recibida.
+     * @param  \App\Models\PurchaseOrder  $purchaseOrder
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cancel(PurchaseOrder $purchaseOrder, Request $request)
     {
         if ($purchaseOrder->status === 'received') {

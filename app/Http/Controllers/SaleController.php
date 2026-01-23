@@ -15,8 +15,18 @@ use App\Models\ActivityLog;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * Controlador para la gestión del ciclo de vida de las ventas.
+ * Se encarga del listado, creación, validación de stock, registro de movimientos 
+ * de inventario y anulación lógica de comprobantes.
+ */
 class SaleController extends Controller
 {
+    /**
+     * Muestra el listado de ventas con filtros avanzados y KPIs.
+     * @param  \Illuminate\Http\Request  $request Filtros: search, status, dates, etc.
+     * @return \Inertia\Response Renderiza la vista Sales/Index con estadísticas.
+     */
     public function index(Request $request)
     {
         $query = Sale::with(['customer', 'user'])
@@ -79,7 +89,14 @@ class SaleController extends Controller
             'filters' => $request->only(['search', 'document_type', 'payment_status', 'status', 'date_from', 'date_to']),
         ]);
     }
-
+    /**
+     * Procesa y almacena una nueva venta, descontando stock en múltiples capas.
+     * Realiza validación de disponibilidad física, registra movimientos de inventario 
+     * y genera el correlativo correspondiente según el tipo de documento.
+     * @param  \Illuminate\Http\Request  $request Datos validados de la venta e ítems.
+     * @return \Illuminate\Http\RedirectResponse Redirección a la vista de la venta.
+     * @throws \Exception Si el stock es insuficiente o falla la integridad de datos.
+     */
     public function create()
     {
         return Inertia::render('Sales/Create', [
@@ -102,7 +119,13 @@ class SaleController extends Controller
             ]
         ]);
     }
- 
+    /**
+     * Registra un pago adicional para una venta existente.
+     * Actualiza el saldo (balance) y el estado de pago (payment_status) de la venta.
+     * @param  \Illuminate\Http\Request  $request Monto, fecha y método de pago.
+     * @param  \App\Models\Sale  $sale Instancia de la venta a pagar.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -287,7 +310,11 @@ class SaleController extends Controller
         }
         
     }
-    
+    /**
+     * Muestra el detalle completo de una venta específica.
+     * @param  \App\Models\Sale  $sale Instancia de la venta inyectada por Route Model Binding.
+     * @return \Inertia\Response Renderiza la vista Sales/Show con relaciones cargadas.
+     */
     public function show(Sale $sale)
     {
             $sale->load(['customer', 'user', 'items.product', 'payments.user']);
@@ -296,7 +323,12 @@ class SaleController extends Controller
             'sale' => $sale,
             ]);
     }
-   
+   /**
+     * Registra un pago adicional para una venta existente.
+     * @param  \Illuminate\Http\Request  $request Datos del pago (monto, fecha, método).
+     * @param  \App\Models\Sale  $sale Instancia de la venta a la cual se le abona.
+     * @return \Illuminate\Http\RedirectResponse Retorno con mensaje de éxito o error.
+     */
     public function addPayment(Request $request, Sale $sale)
     {
         $validated = $request->validate([
@@ -352,7 +384,11 @@ class SaleController extends Controller
             return back()->with('error', 'Error al registrar el pago: ' . $e->getMessage());
         }
     }
-
+    /**
+     * Realiza una búsqueda filtrada de productos activos para el módulo de ventas.
+     * @param  \Illuminate\Http\Request  $request Query de búsqueda (nombre, SKU o código de barras).
+     * @return \Illuminate\Http\JsonResponse Lista de productos con sus precios y stock actual sumado.
+     */
     public function searchProducts(Request $request)
     {
         $search = $request->get('query', '');
@@ -381,7 +417,12 @@ class SaleController extends Controller
 
         return response()->json($products);
     }
-
+    /**
+     * Método interno para registrar un pago y actualizar el balance de la venta.
+     * @param  \App\Models\Sale  $sale Instancia de la venta vinculada.
+     * @param  array  $paymentData Datos procesados del pago.
+     * @return \App\Models\Payment Instancia del pago creado.
+     */
     private function registerPayment($sale, $paymentData)
     {
         $lastPayment = Payment::where('company_id', auth()->user()->company_id)
@@ -415,7 +456,15 @@ class SaleController extends Controller
 
         return $payment;
     }
-
+    /**
+     * Realiza la anulación lógica de una venta (Soft Delete).
+     * Restaura el stock en las tablas 'products' y 'product_stocks', registra 
+     * el movimiento en el log de actividad y marca la venta como eliminada.
+     * @param  \App\Models\Sale  $sale Instancia de la venta a anular.
+     * @param  \Illuminate\Http\Request  $request Datos para el log (IP, User Agent).
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error en la restauración de stock.
+     */
     public function destroy(Sale $sale, Request $request)
     {
         // Iniciamos la transacción: Todo o nada.

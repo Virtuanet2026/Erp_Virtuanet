@@ -10,11 +10,18 @@ use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-
+/**
+ * Controlador para la gestión de usuarios y seguridad.
+ * Se encarga de la administración de cuentas de usuario, asignación de roles mediante
+ * el paquete Spatie Permissions, control de acceso por empresa (multi-tenancy)
+ * y trazabilidad de acciones mediante logs de actividad.
+ */
 class UserController extends Controller
 {
     /**
-     * Mostrar un listado de usuarios.
+     * Muestra el listado de usuarios de la empresa actual.
+     * @param  \Illuminate\Http\Request  $request Filtros de búsqueda (name, email).
+     * @return \Inertia\Response Renderiza la vista Users/Index con paginación.
      */
     public function index(Request $request)
     {
@@ -37,9 +44,9 @@ class UserController extends Controller
             'filters' => $request->only(['search'])
         ]);
     }
-
     /**
-     * Mostrar el formulario para crear un nuevo usuario.
+     * Muestra el formulario para registrar un nuevo usuario y sus roles.
+     * @return \Inertia\Response Vista Users/Create con listado de roles disponibles.
      */
     public function create()
     {
@@ -49,9 +56,11 @@ class UserController extends Controller
             'roles' => $roles
         ]);
     }
-
     /**
-     * Almacenar un nuevo usuario en la base de datos.
+     * Almacena un nuevo usuario en la base de datos y asigna roles iniciales.
+     * Cifra la contraseña mediante Bcrypt y registra la creación en el log de auditoría.
+     * @param  \Illuminate\Http\Request  $request Datos del usuario (name, email, password, role).
+     * @return \Illuminate\Http\RedirectResponse Redirección con mensaje de éxito.
      */
     public function store(Request $request)
     {
@@ -88,9 +97,10 @@ class UserController extends Controller
         return redirect()->route('users.index')
             ->with('success', 'Usuario creado exitosamente');
     }
-
     /**
-     * Mostrar los detalles de un usuario específico.
+     * Muestra los detalles de un usuario, incluyendo su historial de actividad reciente.
+     * @param  \App\Models\User  $user Instancia del usuario a consultar.
+     * @return \Inertia\Response Vista Users/Show con relaciones cargadas.
      */
     public function show(User $user)
     {
@@ -102,9 +112,10 @@ class UserController extends Controller
             'user' => $user
         ]);
     }
-
     /**
-     * Mostrar el formulario para editar un usuario.
+     * Muestra el formulario de edición para un usuario específico.
+     * @param  \App\Models\User  $user
+     * @return \Inertia\Response Vista Users/Edit con los roles actuales del usuario.
      */
     public function edit(User $user)
     {
@@ -116,9 +127,12 @@ class UserController extends Controller
             'roles' => $roles
         ]);
     }
-
     /**
-     * Actualizar un usuario existente en la base de datos.
+     * Actualiza la información del usuario y sincroniza sus roles.
+     * Registra los valores antiguos y nuevos en el ActivityLog para fines de auditoría.
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \App\Models\User  $user
+     * @return \Illuminate\Http\RedirectResponse
      */
     public function update(Request $request, User $user)
     {
@@ -159,7 +173,13 @@ class UserController extends Controller
     }
 
     /**
-     * Eliminar un usuario de la base de datos.
+     * Realiza la desactivación lógica (Soft Delete) de un usuario.
+     * Protege la operación mediante una transacción de base de datos para asegurar
+     * que el registro en el ActivityLog sea exitoso antes de eliminar al usuario.
+     * @param  \App\Models\User  $user
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error de integridad o de base de datos.
      */
     public function destroy(User $user, Request $request)
     {

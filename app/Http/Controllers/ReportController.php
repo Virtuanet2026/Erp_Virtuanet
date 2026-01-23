@@ -17,10 +17,19 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
-
+/**
+ * Controlador de Inteligencia de Negocios y Reportes.
+ * Gestiona la generación de estadísticas en tiempo real, reportes de inventario 
+ * valorizado, análisis de rentabilidad, cuentas por cobrar/pagar y exportaciones 
+ * legales en formato PDF.
+ */
 class ReportController extends Controller
 {
-    // REPORTE DE VENTAS
+    /**
+     * Genera el análisis de ventas con KPIs y tops de productos/clientes.
+     * * @param  \Illuminate\Http\Request  $request Periodo y rango de fechas.
+     * @return \Inertia\Response Vista Reports/Sales con datos agrupados.
+     */
     public function sales(Request $request)
     {
         $period = $request->get('period', 'monthly'); // daily, monthly, yearly
@@ -87,65 +96,86 @@ class ReportController extends Controller
             ],
         ]);
     }
-    // REPORTE EXPORTACION VENTAS EN PDF
+    /**
+     * Genera y exporta un reporte de ventas en formato PDF.
+     * * Recupera las ventas filtradas por rango de fechas e incluye la información
+     * de clientes, incluso si han sido eliminados del sistema (Soft Deleted),
+     * para garantizar la integridad histórica del reporte.
+     *
+     * @param  \Illuminate\Http\Request  $request Filtros de fecha (date_from, date_to).
+     * @return \Illuminate\Http\Response Descarga del archivo PDF generado.
+     */
     public function exportSalesPDF(Request $request)
     {
-    $query = Sale::with('customer')
-        ->where('company_id', auth()->user()->company_id);
+        // Cargamos la relación customer incluyendo los registros con SoftDelete
+        $query = Sale::with(['customer' => function($query) {
+                $query->withTrashed();
+            }])
+            ->where('company_id', auth()->user()->company_id);
 
-    // Filtros por fecha (coincidiendo con lo que enviamos desde Vue)
-    if ($request->filled('date_from')) {
-        $query->whereDate('sale_date', '>=', $request->date_from);
-    }
-    if ($request->filled('date_to')) {
-        $query->whereDate('sale_date', '<=', $request->date_to);
-    }
+        // Filtros por fecha
+        if ($request->filled('date_from')) {
+            $query->whereDate('sale_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('sale_date', '<=', $request->date_to);
+        }
 
-    $sales = $query->orderBy('sale_date', 'desc')->get();
-    $total_amount = $sales->sum('total');
-
-    $pdf = Pdf::loadView('reports.sales_pdf', compact('sales', 'total_amount'));
+        $sales = $query->orderBy('sale_date', 'desc')->get();
+        
+        // Cálculo del total general para el pie de página del reporte
+        $total_amount = $sales->sum('total');
+        
+        // Carga de vista y generación del PDF
+        $pdf = Pdf::loadView('reports.sales_pdf', compact('sales', 'total_amount'));
     
-    return $pdf->download('reporte_ventas_' . now()->format('d-m-Y') . '.pdf');
+        return $pdf->download('reporte_ventas_' . now()->format('d-m-Y') . '.pdf');
     }
-
-    // REPORTE EXPORTACION DE COMPRAS EN PDF
+    /**
+     * Exporta el listado de órdenes de compra a PDF.
+     * @param  \Illuminate\Http\Request  $request Rango de fechas.
+     * @return \Illuminate\Http\Response Descarga del PDF 'reporte_compras_dd-mm-yyyy.pdf'.
+     */
     public function exportPurchasesPDF(Request $request)
     {
-    // Cambiamos Purchase por PurchaseOrder que es el que reconoce tu sistema
-    $query = \App\Models\PurchaseOrder::with('supplier')
-        ->where('company_id', auth()->user()->company_id);
+        // Cambiamos Purchase por PurchaseOrder que es el que reconoce tu sistema
+        $query = \App\Models\PurchaseOrder::with('supplier')
+            ->where('company_id', auth()->user()->company_id);
 
-    if ($request->filled('date_from')) {
-        $query->whereDate('purchase_date', '>=', $request->date_from);
-    }
-    if ($request->filled('date_to')) {
-        $query->whereDate('purchase_date', '<=', $request->date_to);
-    }
+        if ($request->filled('date_from')) {
+            $query->whereDate('purchase_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('purchase_date', '<=', $request->date_to);
+        }
+        $purchases = $query->latest()->get();
+        $total_amount = $purchases->sum('total');
 
-    $purchases = $query->latest()->get();
-    $total_amount = $purchases->sum('total');
-
-    $pdf = Pdf::loadView('reports.purchase_pdf', compact('purchases', 'total_amount'));
-    return $pdf->download('reporte_compras_' . now()->format('d-m-Y') . '.pdf');
+        $pdf = Pdf::loadView('reports.purchase_pdf', compact('purchases', 'total_amount'));
+        return $pdf->download('reporte_compras_' . now()->format('d-m-Y') . '.pdf');
     }
-    
-    // REPORTE EXPORTACION INVENTARIO VALORIZADO EN PDF
+    /**
+     * Genera el reporte de inventario valorizado actual en PDF.
+     * @return \Illuminate\Http\Response Descarga del PDF 'inventario_valorizado_dd-mm-yyyy.pdf'.
+     */
     public function exportInventoryPDF() 
     {
-    // Obtenemos los productos con su stock actual
-    $products = \App\Models\Product::with('stocks')
-        ->where('company_id', auth()->user()->company_id)
-        ->get();
+        // Obtenemos los productos con su stock actual
+        $products = \App\Models\Product::with('stocks')
+            ->where('company_id', auth()->user()->company_id)
+            ->get();
 
-    // Calculamos el valor total del inventario (Stock * Costo)
-    $inventory_value = $products->sum(fn($p) => $p->stocks->sum('quantity') * $p->cost_price);
+        // Calculamos el valor total del inventario (Stock * Costo)
+        $inventory_value = $products->sum(fn($p) => $p->stocks->sum('quantity') * $p->cost_price);
 
-    $pdf = Pdf::loadView('reports.inventory_pdf', compact('products', 'inventory_value'));
-    return $pdf->download('inventario_valorizado_' . now()->format('d-m-Y') . '.pdf');
+        $pdf = Pdf::loadView('reports.inventory_pdf', compact('products', 'inventory_value'));
+        return $pdf->download('inventario_valorizado_' . now()->format('d-m-Y') . '.pdf');
     }
-
-    // REPORTE DE COMPRAS
+    /**
+     * Genera el reporte de órdenes de compra con KPIs y tops de proveedores/productos.
+     * @param  \Illuminate\Http\Request  $request Rango de fechas.
+     * @return \Inertia\Response Vista Reports/Purchases con datos y KPIs.
+     */  
     public function purchases(Request $request)
     {
         $startDate = $request->get('start_date') ? Carbon::parse($request->get('start_date')) : now()->startOfMonth();
@@ -206,8 +236,11 @@ class ReportController extends Controller
             ],
         ]);
     }
-
-    // REPORTE DE INVENTARIO VALORIZADO
+    /**
+     * Genera el reporte de inventario valorizado actual.
+     * @param  \Illuminate\Http\Request  $request warehouse_id (opcional).
+     * @return \Inertia\Response Vista Reports/Inventory con datos y KPIs.
+     */
     public function inventory(Request $request)
     {
         $warehouseId = $request->get('warehouse_id');
@@ -270,7 +303,11 @@ class ReportController extends Controller
         ]);
     }
 
-    // KARDEX DE PRODUCTOS
+    /**
+     * Genera el Kardex (historial de movimientos) de un producto específico.
+     * @param  \Illuminate\Http\Request  $request product_id, warehouse_id y fechas.
+     * @return \Inertia\Response Detalle cronológico de entradas, salidas y saldos.
+     */
     public function kardex(Request $request)
     {
         $productId = $request->get('product_id');
@@ -365,7 +402,11 @@ class ReportController extends Controller
         ]);
     }
 
-    // REPORTE DE UTILIDADES
+    /**
+     * Calcula la rentabilidad del negocio (Ventas vs Costos vs Gastos).
+     * @param  \Illuminate\Http\Request  $request Rango de fechas del ejercicio.
+     * @return \Inertia\Response Estadísticas de Margen Bruto y Utilidad Neta.
+     */
     public function profitability(Request $request)
     {
         $startDate = $request->get('start_date') ? Carbon::parse($request->get('start_date')) : now()->startOfMonth();
@@ -440,7 +481,11 @@ class ReportController extends Controller
         ]);
     }
 
-    // CUENTAS POR COBRAR
+    /**
+     * Análisis de Cuentas por Cobrar con reporte de antigüedad de deuda (Aging).
+     * @param  \Illuminate\Http\Request  $request Estado (all, pending, overdue).
+     * @return \Inertia\Response Listado de facturas pendientes con clasificación por días.
+     */
     public function accountsReceivable(Request $request)
     {
         $status = $request->get('status', 'all'); // all, pending, overdue
@@ -482,8 +527,11 @@ class ReportController extends Controller
             ],
         ]);
     }
-
-    // CUENTAS POR PAGAR
+    /**
+     * Análisis de Cuentas por Pagar con reporte de antigüedad de deuda (Aging).
+     * @param  \Illuminate\Http\Request  $request Estado (all, pending, overdue).
+     * @return \Inertia\Response Listado de cuentas por pagar con clasificación por días.
+     */
     public function accountsPayable(Request $request)
     {
         $status = $request->get('status', 'all'); // all, pending, overdue
@@ -525,8 +573,12 @@ class ReportController extends Controller
             ],
         ]);
     }
-
-    // Helper para agrupar ventas por período
+    /**
+     * Clasifica las ventas en grupos temporales para gráficas.
+     * @param  \Illuminate\Support\Collection $sales Colección de modelos Sale.
+     * @param  string $period Tipo de agrupación (daily, monthly, yearly).
+     * @return \Illuminate\Support\Collection Ventas sumadas por periodo.
+     */
     private function groupSalesByPeriod($sales, $period)
     {
         switch ($period) {
@@ -564,8 +616,12 @@ class ReportController extends Controller
                 return collect();
         }
     }
-
-    // DASHBOARD DE REPORTES
+    /**
+     * Muestra el dashboard principal de reportes.
+     * Sirve como punto de entrada para que el usuario seleccione entre los 
+     * diferentes módulos de análisis (Ventas, Compras, Inventario, etc.).
+     * @return \Inertia\Response Renderiza la vista Reports/Index.
+     */
     public function index()
     {
         return Inertia::render('Reports/Index');

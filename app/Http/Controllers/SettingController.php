@@ -12,9 +12,20 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Artisan;
 use Inertia\Inertia;
 use Carbon\Carbon;
-
+/**
+ * Controlador para la configuración global del sistema y la empresa.
+ * Gestiona parámetros críticos como series de documentos (facturas, boletas),
+ * tasas de impuestos, moneda base, políticas de inventario y el sistema de
+ * respaldos (backups) de la base de datos.
+ */
 class SettingController extends Controller
 {
+    /**
+     * Carga la configuración actual de la empresa, almacenes y categorías.
+     * Si no existe una configuración previa, inicializa una con valores por defecto
+     * basados en el registro de la empresa del usuario.
+     * @return \Inertia\Response Renderiza la vista Settings/Index.
+     */
     public function index()
     {
         $settings = CompanySetting::where('company_id', Auth::user()->company_id)->first();
@@ -43,7 +54,11 @@ class SettingController extends Controller
             'categories' => $categories,
         ]);
     }
-
+    /**
+     * Actualiza los parámetros generales de operación del ERP.
+     * @param  \Illuminate\Http\Request  $request Datos de configuración (tasas, series, moneda).
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request)
     {
         $validated = $request->validate([
@@ -80,7 +95,12 @@ class SettingController extends Controller
 
         return redirect()->back()->with('success', 'Configuración actualizada correctamente');
     }
-
+    /**
+     * Gestiona la carga y reemplazo del logotipo institucional de la empresa.
+     * Elimina el archivo anterior del almacenamiento local para optimizar espacio.
+     * @param  \Illuminate\Http\Request  $request Archivo de imagen validado.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function uploadLogo(Request $request)
     {
         $request->validate([
@@ -103,7 +123,11 @@ class SettingController extends Controller
 
         return redirect()->back()->with('error', 'Error al subir el logo');
     }
-
+    /**
+     * Actualiza el tipo de cambio de la moneda base en tiempo real.
+     * @param  \Illuminate\Http\Request  $request Valor numérico del cambio.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function updateExchangeRate(Request $request)
     {
         $request->validate([
@@ -115,7 +139,12 @@ class SettingController extends Controller
 
         return redirect()->back()->with('success', 'Tipo de cambio actualizado correctamente');
     }
-
+    /**
+     * Ejecuta un volcado de la base de datos (mysqldump) y lo almacena localmente.
+     * Registra la fecha y hora del último respaldo exitoso en la configuración.
+     * @return \Illuminate\Http\RedirectResponse Resultado de la ejecución del comando.
+     * @throws \Exception Si ocurre un error en la ejecución del comando del sistema.
+     */
     public function createBackup()
     {
         try {
@@ -152,7 +181,10 @@ class SettingController extends Controller
             return redirect()->back()->with('error', 'Error al crear backup: ' . $e->getMessage());
         }
     }
-
+    /**
+     * Lista todos los archivos de respaldo disponibles en el servidor.
+     * @return \Illuminate\Http\JsonResponse Colección de archivos con tamaño y fecha.
+     */
     public function listBackups()
     {
         $path = storage_path('app/backups');
@@ -175,7 +207,11 @@ class SettingController extends Controller
 
         return response()->json(['backups' => $backups]);
     }
-
+    /**
+     * Permite la descarga de un archivo de respaldo específico.
+     * @param  string  $filename Nombre del archivo .sql solicitado.
+     * @return \Symfony\Component\HttpFoundation\BinaryFileResponse| \Illuminate\Http\RedirectResponse
+     */
     public function downloadBackup($filename)
     {
         $path = storage_path('app/backups/' . $filename);

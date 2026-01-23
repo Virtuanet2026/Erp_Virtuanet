@@ -12,9 +12,19 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-
+/**
+ * Controlador para la gestión del catálogo de productos e inventario.
+ * Se encarga de la administración de SKUs, precios (costo, venta, mayorista),
+ * categorización y el control de existencias físicas distribuidas en múltiples bodegas.
+ * Incluye lógica para el seguimiento de movimientos históricos de stock.
+ */
 class ProductController extends Controller
 {
+    /**
+     * Muestra el catálogo de productos con filtros avanzados de búsqueda y alertas de stock.
+     * @param  \Illuminate\Http\Request  $request Filtros: search (nombre/SKU), category_id, is_active, low_stock.
+     * @return \Inertia\Response Renderiza la vista Products/Index con KPIs de inventario.
+     */
     public function index(Request $request)
     {
         $query = Product::with(['category', 'stocks.warehouse'])
@@ -73,7 +83,10 @@ class ProductController extends Controller
             ]
         ]);
     }
-
+    /**
+     * Prepara el formulario de creación cargando categorías y bodegas activas.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         return Inertia::render('Products/Create', [
@@ -81,7 +94,13 @@ class ProductController extends Controller
             'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
         ]);
     }
-
+    /**
+     * Registra un nuevo producto y establece su stock inicial si se solicita.
+     * Realiza la creación atómica del producto, sus registros de stock por bodega
+     * y el primer movimiento de entrada en el historial de inventario.
+     * @param  \Illuminate\Http\Request  $request Datos del producto y arreglo initial_stock.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -144,7 +163,11 @@ class ProductController extends Controller
         return redirect()->route('products.index')
             ->with('success', 'Producto creado exitosamente');
     }
-
+    /**
+     * Muestra la ficha técnica del producto, stock por bodega y últimos movimientos.
+     * @param  \App\Models\Product  $product
+     * @return \Inertia\Response
+     */
     public function show(Product $product)
     {
         $product->load(['category', 'stocks.warehouse', 'movements' => function ($q) {
@@ -156,7 +179,11 @@ class ProductController extends Controller
             'total_stocks' => $product->total_stock,
         ]);
     }
-
+    /**
+     * Muestra el formulario de edición con los datos actuales del producto.
+     * @param  \App\Models\Product  $product
+     * @return \Inertia\Response
+     */
     public function edit(Product $product)
     {
         $product->load('stocks');
@@ -167,7 +194,12 @@ class ProductController extends Controller
             'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
         ]);
     }
-
+    /**
+     * Actualiza la información comercial y técnica del producto.
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \App\Models\Product  $product
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, Product $product)
     {
         $validated = $request->validate([
@@ -206,7 +238,15 @@ class ProductController extends Controller
         return redirect()->route('products.index')
             ->with('success', 'Producto actualizado exitosamente');
     }
-
+    /**
+     * Ejecuta la eliminación lógica (Soft Delete) del producto.
+     * Utiliza una transacción para asegurar que la auditoría en ActivityLog
+     * sea persistida correctamente antes de marcar el producto como eliminado.
+     * @param  \App\Models\Product  $product
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error en la transacción de base de datos.
+     */
     public function destroy(Product $product, Request $request)
     {
         // Iniciamos la transacción para asegurar que el Log y el Delete ocurran juntos o no ocurra ninguno

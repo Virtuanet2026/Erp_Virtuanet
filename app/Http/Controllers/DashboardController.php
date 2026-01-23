@@ -12,9 +12,21 @@ use App\Models\ActivityLog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-
+/**
+ * Controlador principal del Panel de Control (Dashboard).
+ * Recopila y centraliza los Indicadores Clave de Desempeño (KPIs) de todos los módulos:
+ * Usuarios, Clientes, Productos, Ventas y Auditoría. Proporciona datos estructurados
+ * para la renderización de gráficos y resúmenes de actividad reciente.
+ */
 class DashboardController extends Controller
 {
+    /**
+     * Genera la vista principal del Dashboard con estadísticas globales y métricas temporales.
+     * Realiza cálculos de ventas (diarias, mensuales, saldos pendientes), conteo de activos 
+     * por módulo y recupera logs de actividad reciente filtrados por la empresa del usuario.
+     * @param  \Illuminate\Http\Request  $request Filtros opcionales de fecha (start_date, end_date).
+     * @return \Inertia\Response Renderiza la vista 'Dashboard' con KPIs y colecciones para gráficos.
+     */
     public function index(Request $request)
     {
         $companyId = Auth::user()->company_id;

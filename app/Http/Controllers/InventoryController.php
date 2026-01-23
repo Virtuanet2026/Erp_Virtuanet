@@ -10,9 +10,19 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-
+/**
+ * Controlador para la gestión de movimientos de inventario y logística interna.
+ * Administra el historial de entradas y salidas, permitiendo realizar ajustes
+ * manuales por merma o error, y gestionar transferencias de stock entre
+ * diferentes bodegas de la empresa de forma transaccional.
+ */
 class InventoryController extends Controller
 {
+    /**
+     * Muestra el historial cronológico de movimientos de inventario.
+     * @param  \Illuminate\Http\Request  $request Filtros: warehouse_id, type (entrada/salida/ajuste), fechas.
+     * @return \Inertia\Response Vista Inventory/Movements/Index con historial paginado.
+     */
     public function index(Request $request)
     {
         $query = InventoryMovement::with(['product', 'warehouse', 'user'])
@@ -46,7 +56,10 @@ class InventoryController extends Controller
             'filters' => $request->only(['warehouse_id', 'type', 'date_from', 'date_to']),
         ]);
     }
-
+    /**
+     * Prepara el formulario para realizar ajustes manuales de stock.
+     * @return \Inertia\Response Vista Inventory/Adjust con listado de productos y bodegas activas.
+     */
     public function adjust()
     {
         return Inertia::render('Inventory/Adjust', [
@@ -59,7 +72,16 @@ class InventoryController extends Controller
                 ->get(),
         ]);
     }
-
+    /**
+     * Procesa y almacena un ajuste manual de inventario.
+     * Realiza un flujo atómico que:
+     * 1. Actualiza el stock específico de la bodega (`ProductStock`).
+     * 2. Sincroniza el stock total global en la tabla de productos (`Product`).
+     * 3. Registra el movimiento en el historial para auditoría (`InventoryMovement`).
+     * @param  \Illuminate\Http\Request  $request Datos del ajuste (producto, cantidad, tipo, motivo).
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error en la integridad de los saldos.
+     */
     public function storeAdjustment(Request $request)
     {
         $validated = $request->validate([
@@ -112,7 +134,10 @@ class InventoryController extends Controller
 
         return redirect()->route('inventory.movements')->with('success', 'Ajuste de inventario realizado exitosamente');
     }
-
+    /**
+     * Muestra el formulario para transferir mercadería entre bodegas.
+     * @return \Inertia\Response
+     */
     public function transfer()
     {
         return Inertia::render('Inventory/Transfer', [
@@ -125,7 +150,14 @@ class InventoryController extends Controller
                 ->get(),
         ]);
     }
-
+    /**
+     * Ejecuta una transferencia de stock entre dos bodegas.
+     * Valida la disponibilidad en el origen y realiza un doble registro de movimiento
+     * (salida en origen y entrada en destino) bajo una transacción de base de datos.
+     * @param  \Illuminate\Http\Request  $request product_id, origen, destino y cantidad.
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si el stock en el almacén de origen es insuficiente.
+     */
     public function storeTransfer(Request $request)
     {
         $validated = $request->validate([

@@ -6,9 +6,19 @@ use App\Models\Warehouse;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-
+/**
+ * Controlador para la gestión de Almacenes y Bodegas.
+ * Administra las ubicaciones físicas de inventario, controlando la disponibilidad
+ * de stock por sede, la designación de almacenes predeterminados para transacciones
+ * automáticas y la integridad de datos mediante logs de actividad.
+ */
 class WarehouseController extends Controller
 {
+    /**
+     * Muestra el listado de almacenes asociados a la empresa del usuario.
+     * @param  \Illuminate\Http\Request  $request Filtros opcionales (search, is_active).
+     * @return \Inertia\Response Renderiza la vista de índice con paginación.
+     */
     public function index(Request $request)
     {
         $companyId = auth()->user()->company_id;
@@ -31,12 +41,19 @@ class WarehouseController extends Controller
             'filters' => $request->only(['search', 'is_active']),
         ]);
     }
-
+    /**
+     * Muestra el formulario para registrar un nuevo almacén.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         return Inertia::render('Warehouses/Create');
     }
-
+    /**
+     * Almacena una nueva bodega y gestiona la exclusividad del almacén predeterminado.
+     * @param  \Illuminate\Http\Request  $request Datos validados del almacén.
+     * @return \Illuminate\Http\RedirectResponse Redirección al listado con mensaje de éxito.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -76,7 +93,11 @@ class WarehouseController extends Controller
         return redirect()->route('warehouses.index')
             ->with('success', 'Almacén creado exitosamente.');
     }
-
+    /**
+     * Muestra el formulario de edición para una bodega específica.
+     * @param  \App\Models\Warehouse  $warehouse Instancia de la bodega a editar.
+     * @return \Inertia\Response
+     */
     public function edit(Warehouse $warehouse)
     {
         // Verificar que el almacén pertenece a la empresa del usuario
@@ -88,7 +109,13 @@ class WarehouseController extends Controller
             'warehouse' => $warehouse,
         ]);
     }
-
+    /**
+     * Actualiza la información técnica y de contacto de la bodega.
+     * Asegura que solo un almacén por empresa mantenga el estado 'is_default'.
+     * @param  \Illuminate\Http\Request  $request Datos actualizados.
+     * @param  \App\Models\Warehouse  $warehouse
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, Warehouse $warehouse)
     {
         // Verificar que el almacén pertenece a la empresa del usuario
@@ -132,7 +159,13 @@ class WarehouseController extends Controller
         return redirect()->route('warehouses.index')
             ->with('success', 'Almacén actualizado exitosamente.');
     }
-
+    /**
+     * Realiza la eliminación física de la bodega previo cumplimiento de reglas de negocio.
+     * Verifica que la bodega no sea la predeterminada y que no posea existencias
+     * físicas de productos para evitar inconsistencias en el inventario.
+     * @param  \App\Models\Warehouse  $warehouse
+     * @return \Illuminate\Http\RedirectResponse Redirección con estado de la operación.
+     */
     public function destroy(Warehouse $warehouse)
     {
         // Verificar que el almacén pertenece a la empresa del usuario
