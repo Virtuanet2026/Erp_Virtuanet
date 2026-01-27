@@ -4,7 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+/**
+ * Modelo representativo de un ítem o línea de detalle de transacción.
+ * Gestiona el desglose de productos, cantidades y cálculos financieros (impuestos, 
+ * descuentos y subtotales) tanto para el módulo de Ventas como para Cotizaciones.
+ */
 class SaleItem extends Model
 {
     use HasFactory;
@@ -36,16 +40,27 @@ class SaleItem extends Model
     ];
 
     // Relationships
+
+    /**
+     * Obtiene la venta a la que pertenece este ítem.
+     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function sale()
     {
         return $this->belongsTo(Sale::class);
     }
-
+    /**
+     * Obtiene la cotización a la que pertenece este ítem (si aplica).
+     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function quotation()
     {
         return $this->belongsTo(Quotation::class);
     }
-
+    /**
+     * Obtiene la instancia original del producto vinculado.
+     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function product()
     {
         return $this->belongsTo(Product::class);
