@@ -96,6 +96,10 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => 'prefer',
+            'dump' => [
+                'dump_binary_path' => 'C:/Program Files/PostgreSQL/18/bin', // Version ajustable segun la instalacion
+                'timeout' => 60 * 5, // 5 minutos de espera máxima
+            ],
         ],
 
         'sqlsrv' => [

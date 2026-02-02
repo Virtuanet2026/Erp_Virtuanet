@@ -12,110 +12,85 @@ use App\Models\ActivityLog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-
+use Illuminate\Support\Facades\Cache;
+/**
+ * Controlador principal del Panel de Control (Dashboard).
+ * Recopila y centraliza los Indicadores Clave de Desempeño (KPIs) de todos los módulos:
+ * Usuarios, Clientes, Productos, Ventas y Auditoría. Proporciona datos estructurados
+ * para la renderización de gráficos y resúmenes de actividad reciente.
+ */
 class DashboardController extends Controller
 {
+    /**
+     * Genera la vista principal del Dashboard con estadísticas globales y métricas temporales.
+     * Realiza cálculos de ventas (diarias, mensuales, saldos pendientes), conteo de activos 
+     * por módulo y recupera logs de actividad reciente filtrados por la empresa del usuario.
+     * @param  \Illuminate\Http\Request  $request Filtros opcionales de fecha (start_date, end_date).
+     * @return \Inertia\Response Renderiza la vista 'Dashboard' con KPIs y colecciones para gráficos.
+     */
+    
+
     public function index(Request $request)
     {
         $companyId = Auth::user()->company_id;
-        
-        // Filtros de fecha
+    
+        // Filtros de fecha (estos no los cacheamos porque dependen del request del usuario)
         $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
 
-        // KPIs básicos
-        $totalUsers = User::when($companyId, function ($q) use ($companyId) {
-            $q->where('company_id', $companyId);
-        })->count();
+        // Definimos una clave única que incluya el ID de la empresa
+        $cacheKey = "dashboard_data_company_{$companyId}";
 
-        $activeUsers = User::when($companyId, function ($q) use ($companyId) {
-            $q->where('company_id', $companyId);
-        })->where('is_active', true)->count();
+        // Intentamos obtener los datos de la caché, si no existen, ejecutamos las consultas
+        $dashboardData = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($companyId, $startDate, $endDate) {
+        
+            return [
+                'kpis' => [
+                    'totalUsers' => User::where('company_id', $companyId)->count(),
+                    'activeUsers' => User::where('company_id', $companyId)->where('is_active', true)->count(),
+                    'totalCustomers' => Customer::where('company_id', $companyId)->count(),
+                    'activeCustomers' => Customer::where('company_id', $companyId)->where('is_active', true)->count(),
+                    'totalProducts' => Product::where('company_id', $companyId)->count(),
+                    'activeProducts' => Product::where('company_id', $companyId)->where('is_active', true)->count(),
+                    'totalSales' => Sale::where('company_id', $companyId)->where('status', 'confirmed')->sum('total'),
+                    'monthlySales' => Sale::where('company_id', $companyId)->where('status', 'confirmed')->whereMonth('sale_date', Carbon::now()->month)->sum('total'),
+                    'pendingBalance' => Sale::where('company_id', $companyId)->where('status', 'confirmed')->sum('balance'),
+                    'todaySales' => Sale::where('company_id', $companyId)->where('status', 'confirmed')->whereDate('sale_date', today())->sum('total'),
+                ],
+                'charts' => [
+                    'salesByDay' => Sale::select(
+                        DB::raw('DATE(sale_date) as date'),
+                        DB::raw('SUM(total) as total'),
+                        DB::raw('COUNT(*) as count')
+                    )
+                    ->where('company_id', $companyId)
+                    ->where('status', 'confirmed')
+                    ->whereBetween('sale_date', [Carbon::now()->subDays(30), Carbon::now()])
+                    ->groupBy('date')
+                    ->orderBy('date', 'asc')
+                    ->get(),
+                'activityByModule' => ActivityLog::select('module', DB::raw('COUNT(*) as count'))
+                    ->where('company_id', $companyId)
+                    ->whereBetween('created_at', [$startDate, $endDate])
+                    ->whereNotNull('module')
+                    ->groupBy('module')
+                    ->get(),
+                ]
+            ];
+        });
 
-        // KPIs de CRM
-        $totalCustomers = Customer::where('company_id', $companyId)->count();
-        $activeCustomers = Customer::where('company_id', $companyId)
-            ->where('is_active', true)
-            ->count();
-
-        // KPIs de Productos
-        $totalProducts = Product::where('company_id', $companyId)->count();
-        $activeProducts = Product::where('company_id', $companyId)
-            ->where('is_active', true)
-            ->count();
-
-        // KPIs de Ventas
-        $totalSales = Sale::where('company_id', $companyId)
-            ->where('status', 'confirmed')
-            ->sum('total');
-
-        $monthlySales = Sale::where('company_id', $companyId)
-            ->where('status', 'confirmed')
-            ->whereBetween('sale_date', [$startDate, $endDate])
-            //->whereMonth('sale_date', Carbon::now()->month) se reemplaza por whereBetween
-            //porque solo mira el mes actual ignorando los filtros del usuario
-            ->sum('total');
-
-        $pendingBalance = Sale::where('company_id', $companyId)
-            ->where('status', 'confirmed')
-            ->sum('balance');
-
-        $periodSales = Sale::where('company_id', $companyId)
-            ->where('status', 'confirmed')
-            ->whereBetween('sale_date', [$startDate, $endDate])
-            //->whereDate('sale_date', today())
-            ->sum('total');
-
-        // Ventas por día (últimos 30 días)
-        $salesByDay = Sale::select(
-                DB::raw('DATE(sale_date) as date'),
-                DB::raw('SUM(total) as total'),
-                DB::raw('COUNT(*) as count')
-            )
-            ->where('company_id', $companyId)
-            ->where('status', 'confirmed')
-            ->whereBetween('sale_date', [Carbon::now()->subDays(30), Carbon::now()])
-            ->groupBy('date')
-            ->orderBy('date', 'asc')
-            ->get();
-
-        // Actividad reciente
+        // La actividad reciente la dejamos fuera del remember si queremos que sea 100% "al instante"
+        // o podemos cachearla por solo 1 minuto.
         $recentActivity = ActivityLog::with('user')
-            ->when($companyId, function ($q) use ($companyId) {
-                $q->where('company_id', $companyId);
-            })
+            ->where('company_id', $companyId)
             ->latest()
             ->limit(10)
             ->get();
 
-        // Actividad por módulo
-        $activityByModule = ActivityLog::select('module', DB::raw('COUNT(*) as count'))
-            ->when($companyId, function ($q) use ($companyId) {
-                $q->where('company_id', $companyId);
-            })
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->whereNotNull('module')
-            ->groupBy('module')
-            ->get();
-
         return Inertia::render('Dashboard', [
-            'kpis' => [
-                'totalUsers' => $totalUsers,
-                'activeUsers' => $activeUsers,
-                'totalCustomers' => $totalCustomers,
-                'activeCustomers' => $activeCustomers,
-                'totalProducts' => $totalProducts,
-                'activeProducts' => $activeProducts,
-                'periodSales' => $periodSales,
-                //'totalSales' => $totalSales,
-                'monthlySales' => $monthlySales,
-                'pendingBalance' => $pendingBalance,
-            ],
+            'kpis' => $dashboardData['kpis'],
             'recentActivity' => $recentActivity,
-            'charts' => [
-                'salesByDay' => $salesByDay,
-                'activityByModule' => $activityByModule,
-            ],
+            'charts' => $dashboardData['charts'],
             'filters' => [
                 'start_date' => $startDate,
                 'end_date' => $endDate,

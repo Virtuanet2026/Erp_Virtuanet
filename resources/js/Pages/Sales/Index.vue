@@ -123,6 +123,24 @@ const formatDateLiteral = (dateString) => {
     // Retornamos el formato chileno DD/MM/YYYY sin pasar por el objeto Date de JS
     return `${day}/${month}/${year}`;
 };
+
+const confirmDeleteSale = (sale) => {
+    // Generamos una alerta de confirmación con el número de factura/boleta
+    const saleNumber = `${sale.serie}-${String(sale.correlative).padStart(8, '0')}`;
+    
+    if (confirm(`¿Estás seguro de anular la venta ${saleNumber}? El stock regresará automáticamente al inventario.`)) {
+        router.delete(route('sales.destroy', sale.id), {
+            onBefore: () => { isLoading.value = true },
+            onFinish: () => { isLoading.value = false },
+            onSuccess: () => {
+                // El stock ya habrá subido gracias a la transacción en el backend
+            },
+            onError: () => {
+                alert("Ocurrió un error al intentar anular la venta.");
+            }
+        });
+    }
+};
 </script>
 
 <template>
@@ -285,9 +303,18 @@ const formatDateLiteral = (dateString) => {
                                             <Link :href="route('sales.show', slotProps.data.id)">
                                                 <Button icon="pi pi-eye" severity="info" text rounded />
                                             </Link>
-                                        </div>
-                                    </template>
-                                </Column>
+
+                                            <Button 
+                                                icon="pi pi-trash" 
+                                                severity="danger" 
+                                                text 
+                                                rounded 
+                                                @click="confirmDeleteSale(slotProps.data)"
+                                                :disabled="isLoading"
+                                            />
+                                    </div>
+                                </template>
+                            </Column>
                             </DataTable>
 
                             <div class="flex justify-between items-center mt-4" v-if="sales.links.length > 3">

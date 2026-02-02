@@ -15,9 +15,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
+use App\Models\ActivityLog; 
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
 
+/**
+ * Controlador para la gestión del ciclo de vida de las ventas.
+ * Se encarga del listado, creación, validación de stock, registro de movimientos 
+ * de inventario y anulación lógica de comprobantes.
+ */
 class SaleController extends Controller
 {
+    /**
+     * Muestra el listado de ventas con filtros avanzados y KPIs.
+     * @param  \Illuminate\Http\Request  $request Filtros: search, status, dates, etc.
+     * @return \Inertia\Response Renderiza la vista Sales/Index con estadísticas.
+     */
     public function index(Request $request)
     {
         $query = Sale::with(['customer', 'user'])
@@ -80,7 +93,14 @@ class SaleController extends Controller
             'filters' => $request->only(['search', 'document_type', 'payment_status', 'status', 'date_from', 'date_to']),
         ]);
     }
-
+    /**
+     * Procesa y almacena una nueva venta, descontando stock en múltiples capas.
+     * Realiza validación de disponibilidad física, registra movimientos de inventario 
+     * y genera el correlativo correspondiente según el tipo de documento.
+     * @param  \Illuminate\Http\Request  $request Datos validados de la venta e ítems.
+     * @return \Illuminate\Http\RedirectResponse Redirección a la vista de la venta.
+     * @throws \Exception Si el stock es insuficiente o falla la integridad de datos.
+     */
     public function create()
     {
         return Inertia::render('Sales/Create', [
@@ -103,7 +123,13 @@ class SaleController extends Controller
             ]
         ]);
     }
- 
+    /**
+     * Registra un pago adicional para una venta existente.
+     * Actualiza el saldo (balance) y el estado de pago (payment_status) de la venta.
+     * @param  \Illuminate\Http\Request  $request Monto, fecha y método de pago.
+     * @param  \App\Models\Sale  $sale Instancia de la venta a pagar.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -127,13 +153,16 @@ class SaleController extends Controller
         try {
             DB::beginTransaction();
 
-            // Obtener el siguiente número de venta
+            /// Obtener el siguiente número de venta
             $serie = $validated['document_type'] === 'factura' ? 'F001' : 'B001';
-            $lastSale = Sale::where('company_id', auth()->user()->company_id)
+
+            // AGREGAMOS withTrashed() para que considere las ventas anuladas en el conteo
+            $lastSale = Sale::withTrashed() 
+                ->where('company_id', auth()->user()->company_id)
                 ->where('serie', $serie)
-                ->orderBy('correlative', 'desc')
+                ->orderBy(\Illuminate\Support\Facades\DB::raw('correlative::INTEGER'), 'DESC')
                 ->first();
-            
+
             $correlative = $lastSale ? $lastSale->correlative + 1 : 1;
             $saleNumber = $serie . '-' . str_pad($correlative, 8, '0', STR_PAD_LEFT);
 
@@ -142,29 +171,20 @@ class SaleController extends Controller
             $itemsData = [];
 
             foreach ($validated['items'] as $item) {
-                
-                // 1. Buscamos el producto y calculamos su stock total en todas las bodegas
+                // 1. Buscamos el producto y validamos stock (Lo que ya tenías)
                 $product = Product::find($item['product_id']);
-    
-                // Usamos sum() para asegurarnos de capturar el 0 real o la suma de existencias
                 $stockActual = ProductStock::where('product_id', $item['product_id'])->sum('quantity');
     
                 $cantidadPedida = floatval($item['quantity']);
                 $stockActual = floatval($stockActual);
 
-                // Log de seguridad para que revises en el archivo laravel.log si gustas
-                \Log::info("Validando Stock: {$product->name} (ID: {$product->id}) - Disponible: {$stockActual} - Pedido: {$cantidadPedida}");
-                //dd(['Producto' => $product->name, 'Total_Encontrado' => $totalStock, 'Registros' => $stocks->toArray()]);
-                // --- EL CORAZÓN DEL BUG-001 ---
-                if ($stockActual < $cantidadPedida) {
-                    // Al lanzar esta excepción, el flujo salta directamente al catch(), 
-                    // hace rollback y envía este mensaje al alert de Vue.
-                    throw new \Exception("¡STOCK INSUFICIENTE! El producto {$product->name} solo tiene {$stockActual} unidades disponibles y estás intentando vender {$cantidadPedida}.");
-                }
-    
-             
+                \Log::info("Validando Stock: {$product->name} - Disponible: {$stockActual} - Pedido: {$cantidadPedida}");
 
-                // 4. Si pasó la validación, procedemos con los cálculos
+                if ($stockActual < $cantidadPedida) {
+                    throw new \Exception("¡STOCK INSUFICIENTE! El producto {$product->name} solo tiene {$stockActual} unidades disponibles.");
+                }
+
+                // 2. Cálculos de precios (Lo que ya tenías)
                 $quantity = $item['quantity'];
                 $unitPrice = $item['unit_price'];
                 $discountPercentage = $item['discount_percentage'] ?? 0;
@@ -173,6 +193,22 @@ class SaleController extends Controller
 
                 $subtotal += $itemSubtotal;
 
+                // --- EL CORAZÓN DE LA SOLUCIÓN (Lo que faltaba) ---
+    
+                // A. Restamos del total general en la tabla 'products'
+                $product->decrement('total_stock', $quantity);
+
+                // B. Restamos de la bodega específica (Asegúrate de tener warehouse_id en el request)
+                $warehouseId = $validated['warehouse_id'] ?? 1; // Usamos 1 por defecto si no viene
+                $warehouseStock = ProductStock::where('product_id', $product->id)
+                    ->where('warehouse_id', $warehouseId)
+                    ->first();
+
+                if ($warehouseStock) {
+                    $warehouseStock->decrement('quantity', $quantity);
+                    \Log::info("Stock restado en bodega {$warehouseId} para {$product->name}: -{$quantity}");
+                }
+                // --------------------------------------------------   
                 $itemsData[] = [
                     'product_id' => $product->id,
                     'product_name' => $product->name,
@@ -296,7 +332,11 @@ class SaleController extends Controller
         }
         
     }
-    
+    /**
+     * Muestra el detalle completo de una venta específica.
+     * @param  \App\Models\Sale  $sale Instancia de la venta inyectada por Route Model Binding.
+     * @return \Inertia\Response Renderiza la vista Sales/Show con relaciones cargadas.
+     */
     public function show(Sale $sale)
     {
             $sale->load(['customer', 'user', 'items.product', 'payments.user']);
@@ -305,7 +345,12 @@ class SaleController extends Controller
             'sale' => $sale,
             ]);
     }
-   
+   /**
+     * Registra un pago adicional para una venta existente.
+     * @param  \Illuminate\Http\Request  $request Datos del pago (monto, fecha, método).
+     * @param  \App\Models\Sale  $sale Instancia de la venta a la cual se le abona.
+     * @return \Illuminate\Http\RedirectResponse Retorno con mensaje de éxito o error.
+     */
     public function addPayment(Request $request, Sale $sale)
     {
         $validated = $request->validate([
@@ -361,7 +406,11 @@ class SaleController extends Controller
             return back()->with('error', 'Error al registrar el pago: ' . $e->getMessage());
         }
     }
-
+    /**
+     * Realiza una búsqueda filtrada de productos activos para el módulo de ventas.
+     * @param  \Illuminate\Http\Request  $request Query de búsqueda (nombre, SKU o código de barras).
+     * @return \Illuminate\Http\JsonResponse Lista de productos con sus precios y stock actual sumado.
+     */
     public function searchProducts(Request $request)
     {
         $search = $request->get('query', '');
@@ -390,7 +439,12 @@ class SaleController extends Controller
 
         return response()->json($products);
     }
-
+    /**
+     * Método interno para registrar un pago y actualizar el balance de la venta.
+     * @param  \App\Models\Sale  $sale Instancia de la venta vinculada.
+     * @param  array  $paymentData Datos procesados del pago.
+     * @return \App\Models\Payment Instancia del pago creado.
+     */
     private function registerPayment($sale, $paymentData)
     {
         $lastPayment = Payment::where('company_id', auth()->user()->company_id)
@@ -424,7 +478,15 @@ class SaleController extends Controller
 
         return $payment;
     }
-
+    /**
+     * Realiza la anulación lógica de una venta (Soft Delete).
+     * Restaura el stock en las tablas 'products' y 'product_stocks', registra 
+     * el movimiento en el log de actividad y marca la venta como eliminada.
+     * @param  \App\Models\Sale  $sale Instancia de la venta a anular.
+     * @param  \Illuminate\Http\Request  $request Datos para el log (IP, User Agent).
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error en la restauración de stock.
+     */
     public function destroy(Sale $sale, Request $request)
     {
         // Iniciamos la transacción: Todo o nada.
@@ -438,30 +500,32 @@ class SaleController extends Controller
                 'action' => 'delete',
                 'module' => 'sales',
                 'description' => "Venta #{$sale->id} anulada. Cliente: {$sale->customer->name}",
-                'old_values' => $sale->load('details')->toArray(), // Guardamos el detalle de lo que se anuló
+                'old_values' => $sale->load('items.product')->toArray(), // Guardamos el detalle de lo que se anuló
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
 
             // 2. Lógica de Negocio: Devolver el stock a los productos
             // Asumiendo que tienes una relación 'details' o 'items' en tu modelo Sale
-            foreach ($sale->details as $item) {
+            // Usamos 'items' porque así se llama en tu modelo Sale.php
+            // Dentro del foreach en SaleController@destroy
+            foreach ($sale->items as $item) { 
                 $product = $item->product;
-            
-                // Incrementamos el stock con la cantidad que se había vendido
-                $product->increment('total_stock', $item->quantity);
-            
-                // Opcional: Registrar un movimiento de inventario de tipo 'entrada' por devolución
-                /*
-                InventoryMovement::create([
-                    'product_id' => $product->id,
-                    'type' => 'entry',
-                    'quantity' => $item->quantity,
-                    'description' => "Devolución por anulación de venta #{$sale->id}"
-                ]);
-                */
-            }
 
+                if ($product) {
+                    // 1. Actualizamos la tabla 'products' (lo que ya tenías)
+                    $product->increment('total_stock', $item->quantity);
+
+                    // 2. NUEVO: Actualizamos la tabla de 'bodegas' (stocks)
+                    // Buscamos el registro de stock para este producto y la bodega de la venta
+                    $warehouseStock = $product->stocks()->where('warehouse_id', $sale->warehouse_id ?? 1)->first();
+
+                    if ($warehouseStock) {
+                        $warehouseStock->increment('quantity', $item->quantity);
+                    }
+                    Log::info("Stock restaurado en bodega para {$product->name}: +{$item->quantity}");
+                }
+            }
             // 3. Eliminación lógica (Soft Delete)
             $sale->delete();
 

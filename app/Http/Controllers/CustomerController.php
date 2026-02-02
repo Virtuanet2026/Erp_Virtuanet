@@ -9,9 +9,19 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-
+/**
+ * Controlador para la gestión integral de Clientes.
+ * Se encarga de la administración de la base de datos de clientes,
+ * incluyendo la gestión de perfiles, límites de crédito, balances actuales
+ * y la persistencia de datos mediante Soft Deletes.
+ */
 class CustomerController extends Controller
 {
+    /**
+     * Muestra el listado de clientes con filtrado dinámico y estadísticas globales.
+     * * @param  \Illuminate\Http\Request  $request Filtros: search, type, is_active, with_debt.
+     * @return \Inertia\Response Renderiza la vista Customers/Index con KPIs.
+     */
     public function index(Request $request)
     {
         $query = Customer::with('company')
@@ -53,12 +63,19 @@ class CustomerController extends Controller
             ]
         ]);
     }
-
+    /**
+     * Muestra el formulario para crear un nuevo cliente.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         return Inertia::render('Customers/Create');
     }
-
+    /**
+     * Registra un nuevo cliente y genera un log de auditoría.
+     * @param  \Illuminate\Http\Request  $request Datos del cliente.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -95,7 +112,11 @@ class CustomerController extends Controller
         return redirect()->route('customers.index')
             ->with('success', 'Cliente creado exitosamente');
     }
-
+    /**
+     * Muestra el detalle de un cliente incluyendo sus notas y relaciones.
+     * @param  \App\Models\Customer  $customer
+     * @return \Inertia\Response
+     */
     public function show(Customer $customer)
     {
         $customer->load(['notes.user', 'company']);
@@ -104,14 +125,23 @@ class CustomerController extends Controller
             'customer' => $customer,
         ]);
     }
-
+    /**
+     * Muestra el formulario de edición de un cliente existente.
+     * @param  \App\Models\Customer  $customer
+     * @return \Inertia\Response
+     */
     public function edit(Customer $customer)
     {
         return Inertia::render('Customers/Edit', [
             'customer' => $customer,
         ]);
     }
-
+    /**
+     * Actualiza los datos del cliente y registra los cambios (old vs new) en el log.
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \App\Models\Customer  $customer
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, Customer $customer)
     {
         $validated = $request->validate([
@@ -149,7 +179,13 @@ class CustomerController extends Controller
         return redirect()->route('customers.index')
             ->with('success', 'Cliente actualizado exitosamente');
     }
-
+    /**
+     * Realiza la eliminación lógica del cliente bajo una transacción segura.
+     * @param  \App\Models\Customer  $customer
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un fallo en el registro del log o en la eliminación.
+     */
     public function destroy(Customer $customer, Request $request)
     {
         // Iniciamos la transacción para vincular el Log con la Eliminación
@@ -188,7 +224,12 @@ class CustomerController extends Controller
                 ->with('error', 'Ocurrió un error al intentar eliminar el cliente.');
         }
     }
-
+    /**
+     * Agrega una nota de seguimiento o recordatorio al perfil del cliente.
+     * @param  \Illuminate\Http\Request  $request Datos de la nota (texto, tipo, fecha).
+     * @param  \App\Models\Customer  $customer
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function addNote(Request $request, Customer $customer)
     {
         $validated = $request->validate([
@@ -206,3 +247,4 @@ class CustomerController extends Controller
         return back()->with('success', 'Nota agregada exitosamente');
     }
 }
+

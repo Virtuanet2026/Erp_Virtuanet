@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-
+/**
+ * Modelo para la gestión de Órdenes de Compra.
+ * Administra el proceso de adquisición de bienes y servicios, realizando el 
+ * seguimiento desde la solicitud al proveedor hasta la recepción en almacén 
+ * y la generación de obligaciones financieras (Cuentas por Pagar).
+ */
 class PurchaseOrder extends Model
 {
     use HasFactory, SoftDeletes;
@@ -54,67 +59,109 @@ class PurchaseOrder extends Model
     ];
 
     // Relationships
+    /**
+     * Obtiene la empresa que emite la orden de compra.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
-
+    /**
+     * Obtiene el proveedor al que se le solicita la mercadería.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
     }
-
+    /**
+     * Obtiene el usuario/comprador que generó la orden.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
-
+    /**
+     * Obtiene el almacén destino donde se espera recibir la mercadería.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);
     }
-
+    /**
+     * Obtiene el desglose de ítems solicitados en la orden.
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseOrderItem::class);
     }
-
+    /**
+     * Obtiene el registro de recepción física asociado a esta orden.
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
     public function reception(): HasOne
     {
         return $this->hasOne(Reception::class);
     }
-
+    /**
+     * Obtiene la cuenta por pagar generada a partir de esta compra.
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
     public function accountPayable(): HasOne
     {
         return $this->hasOne(AccountPayable::class);
     }
 
     // Methods
+
+    /**
+     * Comprueba si la orden está en estado pendiente de aprobación.
+     * @return bool
+     */
     public function isPending(): bool
     {
         return $this->status === 'pending';
     }
-
+    /**
+     * Comprueba si la orden ha sido confirmada para su ejecución.
+     * @return bool
+     */
     public function isConfirmed(): bool
     {
         return $this->status === 'confirmed';
     }
-
+    /**
+     * Comprueba si la mercadería ya ingresó al almacén.
+     * @return bool
+     */
     public function isReceived(): bool
     {
         return $this->status === 'received';
     }
-
+    /**
+     * Comprueba si la orden fue anulada.
+     * @return bool
+     */
     public function isCancelled(): bool
     {
         return $this->status === 'cancelled';
     }
-
+    /**
+     * Comprueba si la obligación financiera ha sido saldada totalmente.
+     * @return bool
+     */
     public function isPaid(): bool
     {
         return $this->payment_status === 'paid';
     }
-
+    /**
+     * Determina si existe un saldo deudor pendiente de pago.
+     * @return bool
+     */
     public function hasBalance(): bool
     {
         return $this->balance > 0;

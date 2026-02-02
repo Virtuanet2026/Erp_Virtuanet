@@ -5,7 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+/**
+ * Modelo representativo de una Venta o Transacción Comercial.
+ * Gestiona el ciclo de vida de los ingresos, desde la facturación y el 
+ * cálculo de impuestos hasta el seguimiento de saldos pendientes y 
+ * estados de pago (multi-tenant).
+ */
 class Sale extends Model
 {
     use HasFactory, SoftDeletes;
@@ -46,42 +53,70 @@ class Sale extends Model
     ];
 
     // Relationships
-    public function company()
+
+    /**
+     * Obtiene la empresa a la que pertenece la transacción.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
-
-    public function customer()
+    /**
+     * Obtiene el cliente asociado a la venta.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
-
-    public function user()
+    /**
+     * Obtiene el vendedor o usuario que registró la operación.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
-
-    public function quotation()
+    /**
+     * Obtiene la cotización de origen de esta venta (si existe).
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function quotation(): BelongsTo
     {
         return $this->belongsTo(Quotation::class);
     }
-
-    public function items()
+    /**
+     * Obtiene el desglose de productos incluidos en la venta.
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function items(): HasMany 
     {
         return $this->hasMany(SaleItem::class);
     }
-
-    public function payments()
+    /**
+     * Obtiene el historial de pagos realizados a esta venta.
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
     }
 
     // Accessors
+
+    /**
+     * Atributo para obtener el número de venta formateado (Serie-Correlativo).
+     * @return string
+     */
     public function getFormattedSaleNumberAttribute()
     {
         return $this->serie . '-' . str_pad($this->correlative, 8, '0', STR_PAD_LEFT);
     }
-
+    /**
+     * Atributo para obtener la etiqueta legible del tipo de documento.
+     * @return string
+     */
     public function getDocumentTypeNameAttribute()
     {
         return match($this->document_type) {
@@ -91,7 +126,10 @@ class Sale extends Model
             default => $this->document_type,
         };
     }
-
+    /**
+     * Atributo para obtener la etiqueta legible del estado de pago.
+     * @return string
+     */
     public function getPaymentStatusNameAttribute()
     {
         return match($this->payment_status) {
@@ -102,7 +140,10 @@ class Sale extends Model
             default => $this->payment_status,
         };
     }
-
+    /**
+     * Atributo para obtener la etiqueta legible del estado administrativo.
+     * @return string
+     */
     public function getStatusNameAttribute()
     {
         return match($this->status) {

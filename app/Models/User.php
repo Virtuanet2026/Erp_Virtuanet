@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
-
+/**
+ * Modelo de Usuario Principal.
+ * Maneja la autenticación, perfiles de usuario y la vinculación con empresas.
+ * Implementa Spatie para la gestión de roles y permisos.
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
@@ -56,12 +60,18 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-
+    /**
+     * Obtiene la empresa asociada al usuario.
+     * @return BelongsTo
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
-
+    /**
+     * Obtiene el historial de actividades registradas por este usuario.
+     * @return HasMany
+     */
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);

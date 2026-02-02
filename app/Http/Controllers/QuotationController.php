@@ -10,9 +10,19 @@ use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-
+/**
+ * Controlador para la gestión de Cotizaciones y Proformas.
+ * Administra el proceso de preventa, permitiendo la creación de presupuestos,
+ * seguimiento de validez temporal y la conversión automática de cotizaciones
+ * aceptadas en registros de venta definitivos con afectación de stock.
+ */
 class QuotationController extends Controller
 {
+    /**
+     * Muestra el listado de cotizaciones filtradas por empresa.
+     * @param  \Illuminate\Http\Request  $request Filtros: search (número/cliente) y status.
+     * @return \Inertia\Response Renderiza la vista Quotations/Index.
+     */
     public function index(Request $request)
     {
         $query = Quotation::with(['customer', 'user'])
@@ -40,7 +50,10 @@ class QuotationController extends Controller
             'filters' => $request->only(['search', 'status']),
         ]);
     }
-
+    /**
+     * Prepara el formulario de creación cargando los clientes activos.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         $customers = Customer::where('company_id', auth()->user()->company_id)
@@ -52,7 +65,14 @@ class QuotationController extends Controller
             'customers' => $customers,
         ]);
     }
-
+    /**
+     * Almacena una nueva cotización en estado borrador.
+     * Realiza cálculos de impuestos y descuentos por ítem y a nivel global, 
+     * generando un número de documento correlativo único por año.
+     * @param  \Illuminate\Http\Request  $request Datos validados de la cotización e ítems.
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si ocurre un error en la persistencia de los ítems.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -153,7 +173,11 @@ class QuotationController extends Controller
             return back()->with('error', 'Error al crear la cotización: ' . $e->getMessage());
         }
     }
-
+    /**
+     * Muestra el detalle de una cotización específica con sus ítems cargados.
+     * @param  \App\Models\Quotation  $quotation Instancia del modelo cargada por Route Binding.
+     * @return \Inertia\Response
+     */
     public function show(Quotation $quotation)
     {
         $quotation->load(['customer', 'user', 'items.product', 'sale']);
@@ -162,7 +186,17 @@ class QuotationController extends Controller
             'quotation' => $quotation,
         ]);
     }
-
+    /**
+     * Proceso crítico: Convierte una cotización aceptada en una Venta (Sale).
+     * Realiza un flujo transaccional que:
+     * 1. Crea el registro de Venta copiando los datos de la cotización.
+     * 2. Duplica los ítems en la tabla de ventas.
+     * 3. Descuenta el stock físico de los productos involucrados.
+     * 4. Actualiza el estado de la cotización a 'converted'.
+     * @param  \App\Models\Quotation  $quotation
+     * @return \Illuminate\Http\RedirectResponse Redirección al detalle de la venta creada.
+     * @throws \Exception Si falla la conversión o no hay stock suficiente.
+     */
     public function convertToSale(Quotation $quotation)
     {
         if ($quotation->status === 'converted') {
@@ -248,7 +282,12 @@ class QuotationController extends Controller
             return back()->with('error', 'Error al convertir la cotización: ' . $e->getMessage());
         }
     }
-
+    /**
+     * Actualiza el estado administrativo de la cotización.
+     * @param  \Illuminate\Http\Request  $request Nuevo estado (sent, accepted, rejected, etc).
+     * @param  \App\Models\Quotation  $quotation
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function updateStatus(Request $request, Quotation $quotation)
     {
         $validated = $request->validate([

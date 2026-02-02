@@ -10,9 +10,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-
+/**
+ * Controlador para la gestión de Cuentas por Pagar (Pasivos).
+ * Administra las obligaciones financieras con proveedores, permitiendo el 
+ * seguimiento de facturas pendientes, gestión de vencimientos, registro de 
+ * abonos/pagos y el control del saldo adeudado por la empresa.
+ */
 class AccountPayableController extends Controller
 {
+    /**
+     * Muestra el listado de cuentas por pagar con filtros de mora y KPIs financieros.
+     * @param  \Illuminate\Http\Request  $request Filtros: search, supplier_id, payment_status, overdue.
+     * @return \Inertia\Response Vista AccountsPayable/Index con métricas de pasivos.
+     */
     public function index(Request $request)
     {
         $query = AccountPayable::with(['supplier', 'purchaseOrder', 'user'])
@@ -91,7 +101,10 @@ class AccountPayableController extends Controller
             'filters' => $request->only(['search', 'supplier_id', 'payment_status', 'status', 'date_from', 'date_to', 'overdue']),
         ]);
     }
-
+    /**
+     * Prepara el formulario para registrar una cuenta por pagar de forma manual.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         $suppliers = Supplier::where('company_id', Auth::user()->company_id)
@@ -103,7 +116,11 @@ class AccountPayableController extends Controller
             'suppliers' => $suppliers,
         ]);
     }
-
+    /**
+     * Almacena una nueva obligación financiera y genera su correlativo único.
+     * @param  \Illuminate\Http\Request  $request Datos del documento y monto original.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -159,7 +176,11 @@ class AccountPayableController extends Controller
         return redirect()->route('accounts-payable.index')
             ->with('success', 'Cuenta por pagar creada exitosamente');
     }
-
+    /**
+     * Muestra el detalle de la cuenta, incluyendo el historial cronológico de pagos.
+     * @param  \App\Models\AccountPayable  $accountPayable
+     * @return \Inertia\Response
+     */
     public function show(AccountPayable $accountPayable)
     {
         $accountPayable->load([
@@ -175,7 +196,12 @@ class AccountPayableController extends Controller
             'accountPayable' => $accountPayable,
         ]);
     }
-
+    /**
+     * Muestra el formulario de edición para una cuenta por pagar específica.
+     * Verifica que la cuenta no esté en estado 'paid' antes de permitir la edición.
+     * @param  \App\Models\AccountPayable  $accountPayable
+     * @return \Inertia\Response|\Illuminate\Http\RedirectResponse
+     */
     public function edit(AccountPayable $accountPayable)
     {
         if ($accountPayable->payment_status === 'paid') {
@@ -192,7 +218,14 @@ class AccountPayableController extends Controller
             'suppliers' => $suppliers,
         ]);
     }
-
+    /**
+     * Actualiza la información de la cuenta por pagar y recalcula el saldo pendiente.
+     * Ajusta automáticamente el balance y el estado de pago (payment_status) si el
+     * monto original de la deuda ha sido modificado. Registra auditoría de cambios.
+     * @param  \Illuminate\Http\Request  $request Datos actualizados de la deuda.
+     * @param  \App\Models\AccountPayable  $accountPayable
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, AccountPayable $accountPayable)
     {
         if ($accountPayable->payment_status === 'paid') {
@@ -244,7 +277,14 @@ class AccountPayableController extends Controller
         return redirect()->route('accounts-payable.index')
             ->with('success', 'Cuenta por pagar actualizada exitosamente');
     }
-
+    /**
+     * Realiza la eliminación física del registro de la cuenta por pagar.
+     * Valida estrictamente que la cuenta no posea abonos registrados (paid_amount)
+     * para evitar inconsistencias contables antes de proceder con el borrado.
+     * @param  \App\Models\AccountPayable  $accountPayable
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(AccountPayable $accountPayable, Request $request)
     {
         if ($accountPayable->paid_amount > 0) {
@@ -267,7 +307,18 @@ class AccountPayableController extends Controller
         return redirect()->route('accounts-payable.index')
             ->with('success', 'Cuenta por pagar eliminada exitosamente');
     }
-
+    /**
+     * Proceso crítico: Registra un abono o pago total a una cuenta pendiente.
+     * Ejecuta un flujo transaccional que:
+     * 1. Crea el registro del pago con su propio correlativo.
+     * 2. Actualiza el saldo (balance) y monto pagado de la cuenta.
+     * 3. Sincroniza el saldo corriente en la ficha del Proveedor.
+     * 4. Determina el nuevo estado de pago (partial/paid).
+     * @param  \Illuminate\Http\Request  $request Datos del pago (monto, método, referencia).
+     * @param  \App\Models\AccountPayable  $accountPayable
+     * @return \Illuminate\Http\RedirectResponse
+     * @throws \Exception Si el monto del pago excede el saldo pendiente.
+     */
     public function addPayment(Request $request, AccountPayable $accountPayable)
     {
         $validated = $request->validate([
@@ -353,7 +404,12 @@ class AccountPayableController extends Controller
             return back()->withErrors(['error' => 'Error al registrar el pago: ' . $e->getMessage()]);
         }
     }
-
+    /**
+     * Cambia el estado de la cuenta a 'cancelled' si no presenta pagos previos.
+     * @param  \App\Models\AccountPayable  $accountPayable
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cancel(AccountPayable $accountPayable, Request $request)
     {
         if ($accountPayable->paid_amount > 0) {

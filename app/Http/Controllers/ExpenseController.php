@@ -8,9 +8,19 @@ use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-
+/**
+ * Controlador para la gestión de Gastos Operativos.
+ * Administra el registro de egresos de la empresa (servicios, honorarios, impuestos, etc.),
+ * permitiendo el seguimiento de estados de pago, la vinculación con proveedores de servicios
+ * y la categorización para análisis financiero.
+ */
 class ExpenseController extends Controller
 {
+    /**
+     * Muestra el listado de gastos con filtros avanzados y KPIs de egresos.
+     * @param  \Illuminate\Http\Request  $request Filtros: search, category, payment_status, dates.
+     * @return \Inertia\Response Vista Expenses/Index con estadísticas de gastos activos.
+     */
     public function index(Request $request)
     {
         $query = Expense::with(['supplier', 'user'])
@@ -83,7 +93,10 @@ class ExpenseController extends Controller
             'filters' => $request->only(['search', 'category', 'payment_status', 'status', 'date_from', 'date_to']),
         ]);
     }
-
+    /**
+     * Prepara el formulario de registro cargando proveedores y categorías predefinidas.
+     * @return \Inertia\Response
+     */
     public function create()
     {
         $suppliers = Supplier::where('company_id', Auth::user()->company_id)
@@ -111,7 +124,13 @@ class ExpenseController extends Controller
             'categories' => $categories,
         ]);
     }
-
+    /**
+     * Almacena un nuevo gasto y genera su correlativo único.
+     * Calcula el total incluyendo impuestos y determina el estado de pago inicial
+     * basándose en la presencia de un método de pago.
+     * @param  \Illuminate\Http\Request  $request Datos del gasto (monto, descripción, categoría).
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -183,7 +202,11 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.index')
             ->with('success', 'Gasto registrado exitosamente');
     }
-
+    /**
+     * Muestra el detalle de un gasto específico.
+     * @param  \App\Models\Expense  $expense
+     * @return \Inertia\Response
+     */
     public function show(Expense $expense)
     {
         $expense->load(['supplier', 'user']);
@@ -192,7 +215,11 @@ class ExpenseController extends Controller
             'expense' => $expense,
         ]);
     }
-
+    /**
+     * Muestra el formulario de edición para un gasto existente.
+     * @param  \App\Models\Expense  $expense
+     * @return \Inertia\Response
+     */
     public function edit(Expense $expense)
     {
         $suppliers = Supplier::where('company_id', Auth::user()->company_id)
@@ -220,7 +247,13 @@ class ExpenseController extends Controller
             'categories' => $categories,
         ]);
     }
-
+    /**
+     * Actualiza la información del gasto y recalcula el total.
+     * Registra los valores previos y nuevos en el log de auditoría.
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \App\Models\Expense  $expense
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function update(Request $request, Expense $expense)
     {
         $validated = $request->validate([
@@ -265,7 +298,12 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.index')
             ->with('success', 'Gasto actualizado exitosamente');
     }
-
+    /**
+     * Realiza la eliminación física del registro de gasto.
+     * @param  \App\Models\Expense  $expense
+     * @param  \Illuminate\Http\Request  $request Para registro de auditoría.
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function destroy(Expense $expense, Request $request)
     {
         ActivityLog::create([
@@ -284,7 +322,12 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.index')
             ->with('success', 'Gasto eliminado exitosamente');
     }
-
+    /**
+     * Cambia el estado del gasto a 'cancelled' (anulado).
+     * @param  \App\Models\Expense  $expense
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse
+     */
     public function cancel(Expense $expense, Request $request)
     {
         $expense->update(['status' => 'cancelled']);

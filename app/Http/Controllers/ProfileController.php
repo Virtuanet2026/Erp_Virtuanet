@@ -10,11 +10,18 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
-
+/**
+ * Controlador para la gestión del perfil del usuario autenticado.
+ * Permite a los usuarios actualizar su información personal, gestionar la
+ * verificación de correo electrónico y realizar la eliminación de su cuenta
+ * de forma segura dentro del sistema.
+ */
 class ProfileController extends Controller
 {
     /**
-     * Mostrar el formulario de perfil del usuario.
+     * Muestra el formulario de edición del perfil del usuario.
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Inertia\Response Renderiza la vista Profile/Edit mediante Inertia.
      */
     public function edit(Request $request): Response
     {
@@ -25,7 +32,11 @@ class ProfileController extends Controller
     }
 
     /**
-     * Actualizar la información de perfil del usuario.
+     * Actualiza la información básica del perfil del usuario.
+     * Valida los datos recibidos y gestiona el estado de verificación si el
+     * correo electrónico ha sido modificado.
+     * @param  \App\Http\Requests\ProfileUpdateRequest  $request Objeto de petición validado.
+     * @return \Illuminate\Http\RedirectResponse Redirección a la vista de edición.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
@@ -41,7 +52,11 @@ class ProfileController extends Controller
     }
 
     /**
-     * Eliminar la cuenta del usuario.
+     * Elimina permanentemente la cuenta del usuario autenticado.
+     * Requiere la confirmación de la contraseña actual, cierra la sesión del usuario
+     * y limpia los datos de sesión remanentes antes de la redirección.
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\RedirectResponse Redirección a la página de inicio.
      */
     public function destroy(Request $request): RedirectResponse
     {

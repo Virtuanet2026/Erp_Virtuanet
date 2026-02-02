@@ -7,7 +7,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
-
+/**
+ * Modelo central para la gestión del Catálogo de Productos.
+ * Administra la información técnica, comercial y de inventario de los artículos.
+ * Incluye lógica para la gestión de precios, control de stock crítico y 
+ * almacenamiento de atributos variables (imágenes y variantes).
+ */
 class Product extends Model
 {
     use SoftDeletes;
@@ -41,7 +46,10 @@ class Product extends Model
         'images' => 'array',
         'variants' => 'array',
     ];
-
+    /**
+     * Boot del modelo para la generación automática de slugs.
+     * @return void
+     */
     protected static function boot()
     {
         parent::boot();
@@ -52,37 +60,58 @@ class Product extends Model
             }
         });
     }
-
+    /**
+     * Obtiene la empresa propietaria del producto.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
-
+    /**
+     * Obtiene la categoría de clasificación del producto.
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
-
+    /**
+     * Obtiene el desglose de existencias por almacén.
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
     public function stocks(): HasMany
     {
         return $this->hasMany(ProductStock::class);
     }
-
+    /**
+     * Obtiene el historial de movimientos de inventario asociados.
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
     public function movements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);
     }
-
+    /**
+     * Calcula la sumatoria total de existencias físicas en todas las bodegas.
+     * @return int
+     */
     public function getTotalStock(): int
     {
         return $this->stocks()->sum('quantity');
     }
-
+    /**
+     * Determina si el producto ha alcanzado el nivel de stock crítico definido.
+     * @return bool
+     */
     public function isLowStock(): bool
     {
         return $this->getTotalStock() <= $this->min_stock;
     }
-
+    /**
+     * Obtiene la URL o ruta de la imagen principal del producto.
+     * @return string|null
+     */
     public function getMainImage(): ?string
     {
         return $this->images[0] ?? null;
