@@ -14,6 +14,7 @@ use Inertia\Inertia;
 use App\Models\ActivityLog; 
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Controlador para la gestión del ciclo de vida de las ventas.
@@ -295,6 +296,8 @@ class SaleController extends Controller
             }
 
             DB::commit();
+            // Cada vez que se crea una venta, borramos los KPIs viejos del Dashboard
+            Cache::forget("dashboard_data_company_" . auth()->user()->company_id);
 
             return redirect()->route('sales.show', $sale->id)
                 ->with('success', 'Venta creada exitosamente');
@@ -376,7 +379,9 @@ class SaleController extends Controller
             $sale->save();
 
             DB::commit();
-
+            // Borramos la caché para que el Dashboard refleje el nuevo balance
+            Cache::forget("dashboard_data_company_" . auth()->user()->company_id);
+            
             return back()->with('success', 'Pago registrado exitosamente');
 
         } catch (\Exception $e) {
@@ -509,6 +514,9 @@ class SaleController extends Controller
 
             // Si todo el ciclo (Log -> Stock -> Delete) salió bien, guardamos cambios
             DB::commit();
+            
+            // Al anular, obligamos al Dashboard a recalcular totales reales
+            Cache::forget("dashboard_data_company_" . auth()->user()->company_id);
 
             return redirect()->route('sales.index')
                 ->with('success', 'Venta anulada correctamente. El stock ha sido restaurado.');
