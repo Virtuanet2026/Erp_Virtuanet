@@ -59,7 +59,7 @@ class AccountPayableController extends Controller
             $query->whereDate('due_date', '<=', $request->date_to);
         }
 
-        if ($request->filled('overdue')) {
+        if ($request->boolean('overdue')) {
             $query->where('payment_status', '!=', 'paid')
                   ->whereDate('due_date', '<', now());
         }

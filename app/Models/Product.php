@@ -85,6 +85,14 @@ class Product extends Model
         return $this->hasMany(ProductStock::class);
     }
     /**
+     * Alias de stocks() para compatibilidad.
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function stock(): HasMany
+    {
+        return $this->stocks();
+    }
+    /**
      * Obtiene el historial de movimientos de inventario asociados.
      * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
