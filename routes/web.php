@@ -136,4 +136,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 });
 
+// =====================================================
+// DEMO IA - Rutas públicas para demostración
+// =====================================================
+use App\Http\Controllers\AIDemoController;
+
+Route::prefix('ai-demo')->group(function () {
+    Route::get('/', [AIDemoController::class, 'index'])->name('ai-demo');
+    Route::post('/chat', [AIDemoController::class, 'chat'])->name('ai-demo.chat');
+    Route::get('/health', [AIDemoController::class, 'healthCheck'])->name('ai-demo.health');
+});
+
 require __DIR__.'/auth.php';

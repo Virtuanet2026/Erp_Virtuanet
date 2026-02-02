@@ -11,7 +11,7 @@ import Checkbox from 'primevue/checkbox'
 import Button from 'primevue/button'
 import ConfirmDialog from 'primevue/confirmdialog'
 import { useConfirm } from 'primevue/useconfirm'
-import { useDeleteProduct } from '@/composables/useDeleteProduct'
+import { useDeleteProduct } from '@/composables/useDeleteProducts'
 
 const confirm = useConfirm()
 

@@ -16,6 +16,8 @@ import ToastService from 'primevue/toastservice';
 import Toast from 'primevue/toast';
 // NUEVO: Importar la directiva Tooltip
 import Tooltip from 'primevue/tooltip'; 
+// ApexCharts para gráficos
+import VueApexCharts from 'vue3-apexcharts';
 
 const appName = import.meta.env.VITE_APP_NAME || 'ERP Teknobyte';
 
@@ -55,15 +57,21 @@ createInertiaApp({
     },
 });
 
-// Configuración de Laravel Echo para notificaciones en tiempo real
+// Configuración de Laravel Echo para notificaciones en tiempo real (opcional)
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
-window.Pusher = Pusher;
+const pusherKey = import.meta.env.VITE_PUSHER_APP_KEY;
 
-window.Echo = new Echo({
-    broadcaster: 'pusher',
-    key: import.meta.env.VITE_PUSHER_APP_KEY,
-    cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER,
-    forceTLS: true
-});
+if (pusherKey) {
+    window.Pusher = Pusher;
+
+    window.Echo = new Echo({
+        broadcaster: 'pusher',
+        key: pusherKey,
+        cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER || 'mt1',
+        forceTLS: true
+    });
+} else {
+    console.info('Pusher no configurado - Notificaciones en tiempo real deshabilitadas');
+}
