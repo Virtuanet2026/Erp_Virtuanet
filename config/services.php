@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'deepseek' => [
+        'key' => env('DEEPSEEK_API_KEY'),
+        'url' => 'https://api.deepseek.com/v1',
+    ],
 ];

@@ -14,8 +14,10 @@ import ConfirmationService from 'primevue/confirmationservice';
 import ConfirmDialog from 'primevue/confirmdialog';
 import ToastService from 'primevue/toastservice';
 import Toast from 'primevue/toast';
-// NUEVO: Importar la directiva Tooltip
 import Tooltip from 'primevue/tooltip'; 
+
+// ✅ PASO 1: IMPORTAR LA LIBRERÍA DE GRÁFICOS (Esto es lo que faltaba)
+import VueApexCharts from "vue3-apexcharts"; 
 
 const appName = import.meta.env.VITE_APP_NAME || 'ERP Teknobyte';
 
@@ -43,6 +45,7 @@ createInertiaApp({
             })
             .use(ConfirmationService)
             .use(ToastService)
+            // ✅ PASO 2: USAR LA LIBRERÍA (Ya lo tenías, pero ahora sí tiene la importación arriba)
             .use(VueApexCharts)
             .component('ConfirmDialog', ConfirmDialog)
             .directive('tooltip', Tooltip) 
@@ -55,7 +58,7 @@ createInertiaApp({
     },
 });
 
-// Configuración de Laravel Echo para notificaciones en tiempo real
+// Configuración de Laravel Echo
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
@@ -65,5 +68,6 @@ window.Echo = new Echo({
     broadcaster: 'pusher',
     key: import.meta.env.VITE_PUSHER_APP_KEY,
     cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER,
-    forceTLS: true
+    forceTLS: false, // 🛠️ Cambiado a false para evitar errores de SSL en local (http)
+    disableStats: true,
 });
