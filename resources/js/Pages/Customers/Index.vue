@@ -229,6 +229,7 @@ const stats = computed(() => {
                             :rows="20"
                             :rowsPerPageOptions="[10, 20, 50]"
                             stripedRows
+                            responsiveLayout="scroll"
                             class="dark:bg-gray-800"
                         >
                             <Column field="name" header="Nombre" sortable>

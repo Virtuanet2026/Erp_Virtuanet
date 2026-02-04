@@ -15,7 +15,8 @@ import ConfirmDialog from 'primevue/confirmdialog';
 import ToastService from 'primevue/toastservice';
 import Toast from 'primevue/toast';
 // NUEVO: Importar la directiva Tooltip
-import Tooltip from 'primevue/tooltip'; 
+import Tooltip from 'primevue/tooltip';
+import VueApexCharts from 'vue3-apexcharts';
 
 const appName = import.meta.env.VITE_APP_NAME || 'ERP Teknobyte';
 
@@ -45,7 +46,7 @@ createInertiaApp({
             .use(ToastService)
             .use(VueApexCharts)
             .component('ConfirmDialog', ConfirmDialog)
-            .directive('tooltip', Tooltip) 
+            .directive('tooltip', Tooltip)
             .component('Toast', Toast)
             .mount(el);
     },

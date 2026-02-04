@@ -105,6 +105,7 @@ const getSeverity = (isActive) => {
                             <DataTable 
                                 :value="users.data" 
                                 stripedRows
+                                responsiveLayout="scroll"
                                 :paginator="false" 
                             >
                                 <Column field="id" header="ID" sortable style="width: 5%"></Column>

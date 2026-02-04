@@ -218,6 +218,7 @@ const stats = computed(() => {
                         :first="(products.current_page - 1) * products.per_page"
                         @page="onPage"
                         stripedRows
+                        responsiveLayout="scroll"
                     >
                         <Column header="Producto">
                             <template #body="{ data }">

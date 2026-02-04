@@ -37,7 +37,7 @@ const { isDark, toggleTheme } = useTheme();
                             </div>
 
                             <!-- Navigation Links -->
-                            <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                            <div class="hidden space-x-8 lg:-my-px lg:ms-10 lg:flex">
                                 <NavLink :href="route('dashboard')" :active="route().current('dashboard')">
                                     Dashboard
                                 </NavLink>
@@ -89,7 +89,7 @@ const { isDark, toggleTheme } = useTheme();
                         </div>
 
                         <!-- Right Section -->
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center gap-3">
+                        <div class="hidden lg:ms-6 lg:flex lg:items-center gap-3">
                             <!-- Notification Center -->
                             <NotificationCenter />
                             
@@ -167,7 +167,7 @@ const { isDark, toggleTheme } = useTheme();
                         </div>
 
                         <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
+                        <div class="-me-2 flex items-center lg:hidden">
                             <button
                                 @click="showingNavigationDropdown = !showingNavigationDropdown"
                                 class="inline-flex items-center justify-center rounded-md p-2 text-gray-400
@@ -194,6 +194,77 @@ const { isDark, toggleTheme } = useTheme();
                     </div>
                 </div>
             </nav>
+
+            <!-- Responsive Navigation Menu -->
+            <div :class="{ block: showingNavigationDropdown, hidden: !showingNavigationDropdown }" class="lg:hidden">
+                <div class="space-y-1 pb-3 pt-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                    <ResponsiveNavLink :href="route('dashboard')" :active="route().current('dashboard')">
+                        Dashboard
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink :href="route('customers.index')" :active="route().current('customers.*')">
+                        Clientes
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink :href="route('products.index')" :active="route().current('products.*')">
+                        Productos
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink :href="route('inventory.movements')" :active="route().current('inventory.*')">
+                        Inventario
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink
+                        :href="route('sales.index')"
+                        :active="route().current('sales.*') || route().current('quotations.*')"
+                    >
+                        Ventas
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink
+                        :href="route('suppliers.index')"
+                        :active="
+                            route().current('suppliers.*') ||
+                            route().current('purchase-orders.*') ||
+                            route().current('receptions.*') ||
+                            route().current('expenses.*') ||
+                            route().current('accounts-payable.*')
+                        "
+                    >
+                        Compras
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink :href="route('reports.index')" :active="route().current('reports.*')">
+                        Reportes
+                    </ResponsiveNavLink>
+
+                    <ResponsiveNavLink
+                        v-if="$page.props.auth.user"
+                        :href="route('users.index')"
+                        :active="route().current('users.*')"
+                    >
+                        Usuarios
+                    </ResponsiveNavLink>
+                </div>
+
+                <!-- Responsive Settings Options -->
+                <div class="border-t border-gray-200 dark:border-gray-700 pb-1 pt-4 bg-white dark:bg-gray-800">
+                    <div class="px-4">
+                        <div class="text-base font-medium text-gray-800 dark:text-gray-200">
+                            {{ $page.props.auth.user.name }}
+                        </div>
+                        <div class="text-sm font-medium text-gray-500">{{ $page.props.auth.user.email }}</div>
+                    </div>
+
+                    <div class="mt-3 space-y-1">
+                        <ResponsiveNavLink :href="route('profile.edit')">Mi Perfil</ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('settings.index')">Configuración</ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('logout')" method="post" as="button">
+                            Cerrar Sesión
+                        </ResponsiveNavLink>
+                    </div>
+                </div>
+            </div>
 
             <!-- Page Heading -->
             <header
