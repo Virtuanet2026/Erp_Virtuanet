@@ -8,12 +8,15 @@ import Column from 'primevue/column';
 import apexcharts from 'vue3-apexcharts';
 import Calendar from 'primevue/calendar'; //nuevo
 import { router } from '@inertiajs/vue3'; //nuevo      
+import Tag from 'primevue/tag';
+import ProgressBar from 'primevue/progressbar';
 //nueva const
 const props = defineProps({
     kpis: Object,
     recentActivity: Array,
     charts: Object,
     filters: Object,
+    aiStockPredictions: Array,
 });
 // Filtros de fecha
 const selectedDates = ref([
@@ -34,6 +37,11 @@ const applyFilters = () => {
             preserveScroll: true
         });
     }
+};
+const getSeverity = (days) => {
+    if (days <= 5) return 'danger';  // Rojo (Crítico)
+    if (days <= 12) return 'warn';   // Amarillo (Atención)
+    return 'success';                // Verde (Seguro)
 };
 
 // Configuración del gráfico de ventas por día
@@ -193,11 +201,13 @@ const comparisonChartSeries = ref([{
         props.charts.monthComparison?.current?.sales || 0
     ]
 }]);
+
+
 </script>
 
 <template>
     <Head title="Dashboard" />
-
+    
     <AuthenticatedLayout>
         <template #header>
             <div class="flex items-center justify-between">
@@ -226,7 +236,6 @@ const comparisonChartSeries = ref([{
                 </div>
             </div>
         </template>
-
         <div class="py-8">
             <div class="mx-auto max-w-7xl sm:px-6 lg:px-8 space-y-6">
                 <!-- KPIs -->
@@ -351,6 +360,52 @@ const comparisonChartSeries = ref([{
                         </div>
                     </div>
                 </div>
+                
+                <!--Predicciones de Inventario con IA -->
+                <div v-if="true" class="mt-6 mb-6">
+                <!--<div v-if="aiStockPredictions && aiStockPredictions.length > 0" class="mt-6 mb-6">-->
+                    <div class="bg-white dark:bg-gray-800 shadow-md rounded-lg p-5 border-l-4 border-yellow-500">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-gray-800 dark:text-white flex items-center">
+                                <i class="pi pi-sparkles text-yellow-500 mr-2"></i>
+                                Predicciones de Inventario (Inteligencia Artificial)
+                            </h3>
+                            <span class="text-xs text-gray-500 italic">Actualizado cada 24h</span>
+                        </div>
+
+                        <DataTable :value="aiStockPredictions" class="p-datatable-sm text-sm" responsiveLayout="scroll">
+                            <Column field="name" header="Producto" font-bold></Column>
+            
+                            <Column header="Estado de Stock">
+                                <template #body="slotProps">
+                                    <Tag 
+                                        :value="slotProps.data.analysis.dias_hasta_agotamiento <= 0 ? 'Agotado' : 'Quedan ' + slotProps.data.analysis.dias_hasta_agotamiento + ' días'" 
+                                        :severity="getSeverity(slotProps.data.analysis.dias_hasta_agotamiento)" 
+                                    />
+                                </template>
+                            </Column>
+
+                            <Column header="Sugerencia de Reposición">
+                                <template #body="slotProps">
+                                    <span class="text-green-600 font-bold">
+                                        Comprar +{{ slotProps.data.analysis.cantidad_sugerida }} un.
+                                    </span>
+                                </template>
+                            </Column>
+
+                            <Column header="Confianza del Análisis">
+                                <template #body="slotProps">
+                                    <div class="flex items-center gap-2">
+                                        <ProgressBar :value="slotProps.data.analysis.confianza * 100" :showValue="false" style="height: 6px; width: 80px" />
+                                        <span class="text-xs font-medium">{{ (slotProps.data.analysis.confianza * 100).toFixed(0) }}%</span>
+                                    </div>
+                                </template>
+                            </Column>
+                        </DataTable>
+                    </div>
+                </div>
+                
+                <!-- Gráficos -->
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Ventas por Día -->
                     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
@@ -383,7 +438,7 @@ const comparisonChartSeries = ref([{
                             ></apexcharts>
                         </div>
                     </div>
-                                        <!-- Comparación Mes a Mes -->
+                <!-- Comparación Mes a Mes -->
                     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
                         <div class="p-6">
                             <div class="flex items-center justify-between mb-4">

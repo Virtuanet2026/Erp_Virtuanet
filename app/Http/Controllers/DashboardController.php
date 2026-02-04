@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
+use App\Services\StockPredictionService;
 
 /**
  * Controlador principal del Panel de Control (Dashboard).
@@ -29,7 +30,7 @@ class DashboardController extends Controller
      * @param  \Illuminate\Http\Request  $request Filtros opcionales de fecha (start_date, end_date).
      * @return \Inertia\Response Renderiza la vista 'Dashboard' con KPIs y colecciones para gráficos.
      */
-    public function index(Request $request)
+    public function index(Request $request, StockPredictionService $aiService)
     {
         $companyId = Auth::user()->company_id;
         
@@ -101,7 +102,6 @@ class DashboardController extends Controller
         $currentMonthEnd = Carbon::now()->endOfMonth();
         $previousMonthStart = Carbon::now()->subMonth()->startOfMonth();
         $previousMonthEnd = Carbon::now()->subMonth()->endOfMonth();
-
         $currentMonthSales = Sale::where('company_id', $companyId)
             ->where('status', 'confirmed')
             ->whereBetween('sale_date', [$currentMonthStart, $currentMonthEnd])
@@ -171,7 +171,9 @@ class DashboardController extends Controller
             ->whereNotNull('module')
             ->groupBy('module')
             ->get();
-
+        // Obtener predicciones de la IA (leemos de la caché)
+        $aiStockPredictions = $aiService->analyzeAllProducts($companyId);
+        
         return Inertia::render('Dashboard', [
             'kpis' => [
                 'totalUsers' => $totalUsers,
@@ -212,7 +214,9 @@ class DashboardController extends Controller
             'rankings' => [
                 'topCustomers' => $topCustomers,
                 'topProducts' => $topProducts,
-            ]
-        ]);
+            ],
+            'aiStockPredictions' => $aiStockPredictions
+        ]);    
     }
+    
 }

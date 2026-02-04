@@ -7,7 +7,7 @@ use App\Models\SaleItem;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
-
+use Illuminate\Support\Facades\Log;
 class StockPredictionService
 {
     protected $apiKey;
@@ -66,23 +66,25 @@ class StockPredictionService
     
     public function analyzeAllProducts($companyId)
     {
-        $products = Product::where('company_id', $companyId)
-            ->where('track_stock', true)
-            ->get();
+        $products = \App\Models\Product::where('track_stock', true)->get();
 
         $results = [];
         foreach ($products as $product) {
-            // Llamamos al análisis individual que ya probamos
-            $analysis = $this->analyzeProduct($product->id);
-        
-            $results[] = [
-                'product_id' => $product->id,
-                'name' => $product->name,
-                'analysis' => json_decode($analysis, true)
-            ];
+            // Buscamos la caché
+            $cachedAnalysis = cache::get("ai_stock_analysis_{$product->id}");
+
+            if ($cachedAnalysis) {
+                // Logueamos en el log de Laravel para ver si encuentra algo (storage/logs/laravel.log)
+                info("Encontrada caché para producto: " . $product->name);
+
+                $results[] = [
+                    'product_id' => $product->id,
+                    'name' => $product->name,
+                    'analysis' => is_string($cachedAnalysis) ? json_decode($cachedAnalysis, true) : $cachedAnalysis
+                ];
+            }
         }
 
-        // Ordenar por urgencia (menos días de stock primero)
-        return collect($results)->sortBy('analysis.dias_hasta_agotamiento')->values()->all();
+        return $results;
     }
 }
