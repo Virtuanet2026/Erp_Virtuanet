@@ -8,12 +8,21 @@ use App\Models\Payment;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Services\PromotionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
 class SaleController extends Controller
-{
+{   
+    protected PromotionService $promotionService;
+
+    public function __construct(PromotionService $promotionService)
+    {
+        $this->promotionService = $promotionService;
+    }
+
     public function index(Request $request)
     {
         $query = Sale::with(['customer', 'user'])
@@ -84,12 +93,21 @@ class SaleController extends Controller
             ->select('id', 'name', 'document_type', 'document_number', 'email')
             ->get();
 
+        $promotion = $this->promotionService->obtenerPromocionActiva();
+
         return Inertia::render('Sales/Create', [
             'customers' => $customers,
+            'promotion' => $promotion ? [
+                'id' => $promotion->id,
+                'nombre' => $promotion->nombre,
+                'tipo' => $promotion->tipo,
+                'descuento' => $promotion->descuento,
+                'fecha_fin' => $promotion->fecha_fin->format('Y-m-d'),
+            ] : null,
         ]);
     }
 
-    public function store(Request $request)
+   public function store(Request $request)
     {
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
@@ -98,14 +116,15 @@ class SaleController extends Controller
             'due_date' => 'nullable|date|after_or_equal:sale_date',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|numeric|min:0.01',
-            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|integer|min:0',
             'items.*.discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'discount_amount' => 'nullable|numeric|min:0',
+            'items.*.promotion_discount' => 'nullable|integer|min:0',
+            'discount_amount' => 'nullable|integer|min:0',
             'tax_rate' => 'required|numeric|min:0|max:100',
             'notes' => 'nullable|string',
             'payment_method' => 'nullable|in:efectivo,tarjeta,transferencia,cheque,otro',
-            'payment_amount' => 'nullable|numeric|min:0',
+            'payment_amount' => 'nullable|integer|min:0',
             'payment_reference' => 'nullable|string',
         ]);
 
@@ -118,24 +137,52 @@ class SaleController extends Controller
                 ->where('serie', $serie)
                 ->orderBy('correlative', 'desc')
                 ->first();
-            
+
             $correlative = $lastSale ? $lastSale->correlative + 1 : 1;
             $saleNumber = $serie . '-' . str_pad($correlative, 8, '0', STR_PAD_LEFT);
 
             // Calcular los totales de la venta
             $subtotal = 0;
             $itemsData = [];
+            $promotionDiscountTotal = 0;
 
             foreach ($validated['items'] as $item) {
-                $product = Product::find($item['product_id']);
-                
-                $quantity = $item['quantity'];
-                $unitPrice = $item['unit_price'];
-                $discountPercentage = $item['discount_percentage'] ?? 0;
-                $discountAmount = $unitPrice * $quantity * ($discountPercentage / 100);
-                $itemSubtotal = ($unitPrice * $quantity) - $discountAmount;
+                $product = Product::where('id', $item['product_id'])
+                    ->where('company_id', auth()->user()->company_id)
+                    ->firstOrFail();
 
+                // Validar stock disponible solo si el producto controla stock
+                if ($product->track_stock) {
+                    $stockTable = (new ProductStock())->getTable();
+                    $stockQuery = ProductStock::where('product_id', $product->id);
+                    if (Schema::hasColumn($stockTable, 'reserved')) {
+                        $availableStock = (int) $stockQuery
+                            ->selectRaw('COALESCE(SUM(quantity - reserved), 0) AS available')
+                            ->value('available');
+                    } else {
+                        $availableStock = (int) $stockQuery->sum('quantity');
+                    }
+
+                    if ($availableStock < $item['quantity']) {
+                        throw new \Exception("Stock insuficiente para {$product->name}");
+                    }
+                }
+
+                $quantity = (int) round($item['quantity']);
+                $unitPrice = (int) round($item['unit_price']);
+                // Calcular descuento manual por ítem
+                $discountPercentage = $item['discount_percentage'] ?? 0;
+                $manualDiscount = (int) round(($unitPrice * $quantity) * ($discountPercentage / 100));
+                // Descuento de promoción calculado en backend (por ítem)
+                $promotionDiscount = $this->promotionService->calcularDescuentoVenta($unitPrice, $quantity);
+                // Calcular descuento total por ítem
+                $itemTotal = $unitPrice * $quantity;
+                $totalItemDiscount = $manualDiscount + $promotionDiscount;
+                $totalItemDiscount = min($totalItemDiscount, $itemTotal);
+                $itemSubtotal = $itemTotal - $totalItemDiscount;
                 $subtotal += $itemSubtotal;
+
+                $promotionDiscountTotal += $promotionDiscount;
 
                 $itemsData[] = [
                     'product_id' => $product->id,
@@ -144,23 +191,24 @@ class SaleController extends Controller
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'discount_percentage' => $discountPercentage,
-                    'discount_amount' => $discountAmount,
+                    'discount_amount' => $totalItemDiscount,
                     'subtotal' => $itemSubtotal,
                 ];
             }
 
             // Aplicar descuento general a la venta
-            $generalDiscount = $validated['discount_amount'] ?? 0;
+            $generalDiscount = (int) round($validated['discount_amount'] ?? 0);
+            $generalDiscount = min($generalDiscount, $subtotal);
             $subtotalAfterDiscount = $subtotal - $generalDiscount;
 
             // Calcular impuestos sobre el subtotal
             $taxRate = $validated['tax_rate'];
-            $taxAmount = $subtotalAfterDiscount * ($taxRate / 100);
+            $taxAmount = (int) round($subtotalAfterDiscount * ($taxRate / 100));
             $total = $subtotalAfterDiscount + $taxAmount;
 
             // Calcular el impuesto por cada item
             foreach ($itemsData as &$item) {
-                $itemTaxAmount = $item['subtotal'] * ($taxRate / 100);
+                $itemTaxAmount = (int) round($item['subtotal'] * ($taxRate / 100));
                 $item['tax_amount'] = $itemTaxAmount;
                 $item['total'] = $item['subtotal'] + $itemTaxAmount;
             }
@@ -178,7 +226,7 @@ class SaleController extends Controller
                 'due_date' => $validated['due_date'],
                 'payment_status' => 'pending',
                 'subtotal' => $subtotal,
-                'discount_amount' => $generalDiscount,
+                'discount_amount' => $generalDiscount + $promotionDiscountTotal,
                 'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,
                 'total' => $total,
@@ -193,13 +241,24 @@ class SaleController extends Controller
                 $itemData['sale_id'] = $sale->id;
                 SaleItem::create($itemData);
 
-                // Actualizar el stock del producto en inventario
-                $productStock = ProductStock::where('product_id', $itemData['product_id'])
-                    ->where('company_id', auth()->user()->company_id)
-                    ->first();
+                // Actualizar el stock del producto en inventario (descontar por filas)
+                if ($product->track_stock) {
+                    $remaining = (int) $itemData['quantity'];
+                    $stocks = ProductStock::where('product_id', $itemData['product_id'])
+                        ->orderBy('quantity', 'desc')
+                        ->get();
 
-                if ($productStock) {
-                    $productStock->decrement('quantity', $itemData['quantity']);
+                    foreach ($stocks as $stock) {
+                        if ($remaining <= 0) {
+                            break;
+                        }
+
+                        $deduct = min($stock->quantity, $remaining);
+                        if ($deduct > 0) {
+                            $stock->decrement('quantity', $deduct);
+                            $remaining -= $deduct;
+                        }
+                    }
                 }
             }
 
@@ -218,6 +277,7 @@ class SaleController extends Controller
             return back()->with('error', 'Error al crear la venta: ' . $e->getMessage());
         }
     }
+
 
     public function show(Sale $sale)
     {
@@ -287,8 +347,16 @@ class SaleController extends Controller
     public function searchProducts(Request $request)
     {
         $search = $request->get('query', '');
+        $companyId = auth()->user()->company_id;
 
-        $products = Product::where('company_id', auth()->user()->company_id)
+        $products = Product::where(function ($q) use ($companyId) {
+                if ($companyId) {
+                    $q->where('company_id', $companyId)
+                      ->orWhereNull('company_id');
+                } else {
+                    $q->whereNull('company_id');
+                }
+            })
             ->where('is_active', true)
             ->where(function($q) use ($search) {
                 $q->where('name', 'like', '%' . $search . '%')

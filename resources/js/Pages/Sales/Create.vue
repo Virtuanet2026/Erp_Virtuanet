@@ -16,6 +16,7 @@ import axios from 'axios';
 
 const props = defineProps({
     customers: Array,
+    promotion: Object,
 });
 
 const form = useForm({
@@ -37,7 +38,27 @@ const productSuggestions = ref([]);
 const selectedProduct = ref(null);
 const quantity = ref(1);
 const unitPrice = ref(0);
-const discountPercentage = ref(0);
+
+const getPromotionDiscount = (unitPriceValue, qtyValue) => {
+    if (!props.promotion) {
+        return 0;
+    }
+
+    const unitPriceNumber = Math.round(Number(unitPriceValue) || 0);
+    const quantityNumber = Math.round(Number(qtyValue) || 0);
+    const promoValue = Math.round(Number(props.promotion.descuento) || 0);
+
+    switch (props.promotion.tipo) {
+        case 'porcentaje':
+            return Math.round((unitPriceNumber * quantityNumber) * (promoValue / 100));
+        case 'monto_fijo':
+            return promoValue * quantityNumber;
+        case '2x1':
+            return Math.floor(quantityNumber / 2) * unitPriceNumber;
+        default:
+            return 0;
+    }
+};
 
 const documentTypes = [
     { label: 'Factura', value: 'factura' },
@@ -67,7 +88,7 @@ const searchProducts = async (event) => {
 
 const onProductSelect = (event) => {
     selectedProduct.value = event.value;
-    unitPrice.value = event.value.sale_price;
+    unitPrice.value = Math.round(Number(event.value.sale_price) || 0);
 };
 
 const addItem = () => {
@@ -75,17 +96,34 @@ const addItem = () => {
         return;
     }
 
-    const discountAmount = unitPrice.value * quantity.value * (discountPercentage.value / 100);
-    const subtotal = (unitPrice.value * quantity.value) - discountAmount;
+    const quantityValue = Math.round(Number(quantity.value) || 0);
+    const unitPriceValue = Math.round(Number(unitPrice.value) || 0);
+    const discountAmount = 0;
+    const promotionDiscount = getPromotionDiscount(unitPriceValue, quantityValue);
+    const totalDiscount = discountAmount + promotionDiscount;
+    const subtotal = (unitPriceValue * quantityValue) - totalDiscount;
+
+    const promoValue = Number(props.promotion?.descuento) || 0;
+    const promotionDisplay = props.promotion
+        ? (props.promotion.tipo === 'porcentaje'
+            ? `${promoValue}%`
+            : props.promotion.tipo === 'monto_fijo'
+                ? formatCurrency(promoValue)
+                : '2x1')
+        : '';
+
+    const discountDisplay = promotionDisplay || '0%';
 
     form.items.push({
         product_id: selectedProduct.value.id,
         product_name: selectedProduct.value.name,
         product_sku: selectedProduct.value.sku,
-        quantity: quantity.value,
-        unit_price: unitPrice.value,
-        discount_percentage: discountPercentage.value,
-        discount_amount: discountAmount,
+        quantity: quantityValue,
+        unit_price: unitPriceValue,
+        discount_percentage: 0,
+        discount_amount: totalDiscount,
+        promotion_discount: promotionDiscount,
+        discount_display: discountDisplay,
         subtotal: subtotal,
     });
 
@@ -94,7 +132,6 @@ const addItem = () => {
     productSearch.value = '';
     quantity.value = 1;
     unitPrice.value = 0;
-    discountPercentage.value = 0;
 };
 
 const removeItem = (index) => {
@@ -106,8 +143,21 @@ const subtotal = computed(() => {
     return form.items.reduce((sum, item) => sum + item.subtotal, 0);
 });
 
+const subtotalGross = computed(() => {
+    return form.items.reduce((sum, item) => sum + (item.unit_price * item.quantity), 0);
+});
+
+const promotionDiscountTotal = computed(() => {
+    return form.items.reduce((sum, item) => sum + (item.promotion_discount || 0), 0);
+});
+
+const effectiveGeneralDiscount = computed(() => {
+    const raw = Number(form.discount_amount) || 0;
+    return Math.min(raw, subtotal.value);
+});
+
 const subtotalAfterDiscount = computed(() => {
-    return subtotal.value - form.discount_amount;
+    return subtotal.value - effectiveGeneralDiscount.value;
 });
 
 const taxAmount = computed(() => {
@@ -127,8 +177,18 @@ const formatCurrency = (value) => {
 };
 
 const submit = () => {
-    form.post(route('sales.store'));
+    form.transform(data => ({
+        ...data,
+        sale_date: data.sale_date
+            ? data.sale_date.toISOString().slice(0, 10)
+            : null,
+        due_date: data.due_date
+            ? data.due_date.toISOString().slice(0, 10)
+            : null,
+    }))
+    .post(route('sales.store'))
 };
+
 </script>
 
 <template>
@@ -141,6 +201,48 @@ const submit = () => {
                     <h2 class="text-3xl font-bold text-gray-800">Nueva Venta</h2>
                 </div>
 
+                <div
+                    v-if="$page.props.flash?.error"
+                    class="mb-6 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                    {{ $page.props.flash.error }}
+                </div>
+                <!-- PROMOCIÓN ACTIVA -->
+                <div
+                    v-if="props.promotion"
+                    class="mb-6 rounded-lg border border-green-300 bg-green-50 p-4"
+                >
+                    <p class="text-sm font-semibold text-green-700">
+                        Promoción activa
+                    </p>
+
+                    <p class="text-base text-green-900">
+                        {{ props.promotion.nombre }}
+                    </p>
+
+                    <p class="text-sm text-green-700">
+                        {{ props.promotion.descripcion }}
+                    </p>
+
+                    <p class="mt-1 text-sm text-green-800">
+                        Tipo:
+                        <strong>
+                            {{ props.promotion.tipo === 'porcentaje'
+                                ? 'Descuento porcentual'
+                                : props.promotion.tipo === 'monto_fijo'
+                                    ? 'Monto fijo'
+                                    : '2x1'
+                            }}
+                        </strong>
+                    </p>
+                </div>
+
+                <div
+                    v-else
+                    class="mb-6 rounded-lg border border-gray-300 bg-gray-50 p-4 text-sm text-gray-600"
+                >
+                    No hay promociones activas actualmente
+                </div>
                 <form @submit.prevent="submit">
                     <!-- Información General -->
                     <Card class="mb-6">
@@ -233,36 +335,14 @@ const submit = () => {
                                     <label class="block text-sm font-medium text-gray-700 mb-2">Cantidad</label>
                                     <InputNumber
                                         v-model="quantity"
-                                        :min="0.01"
-                                        :minFractionDigits="2"
+                                        :min="1"
+                                        :useGrouping="false"
+                                        :maxFractionDigits="0"
                                         class="w-full"
                                     />
                                 </div>
 
-                                <div class="md:col-span-2">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Precio Unit.</label>
-                                    <InputNumber
-                                        v-model="unitPrice"
-                                        mode="currency"
-                                        currency="CLP"
-                                        locale="es-CL"
-                                        :min="0"
-                                        class="w-full"
-                                    />
-                                </div>
-
-                                <div class="md:col-span-2">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Desc. %</label>
-                                    <InputNumber
-                                        v-model="discountPercentage"
-                                        :min="0"
-                                        :max="100"
-                                        suffix="%"
-                                        class="w-full"
-                                    />
-                                </div>
-
-                                <div class="md:col-span-2 flex items-end">
+                                <div class="md:col-span-6 flex items-end">
                                     <Button
                                         label="Agregar"
                                         icon="pi pi-plus"
@@ -280,17 +360,12 @@ const submit = () => {
                                 <Column field="product_sku" header="SKU" />
                                 <Column field="quantity" header="Cantidad">
                                     <template #body="slotProps">
-                                        {{ slotProps.data.quantity.toFixed(2) }}
+                                        {{ slotProps.data.quantity }}
                                     </template>
                                 </Column>
-                                <Column field="unit_price" header="Precio Unit.">
+                                <Column field="discount_display" header="Desc.">
                                     <template #body="slotProps">
-                                        {{ formatCurrency(slotProps.data.unit_price) }}
-                                    </template>
-                                </Column>
-                                <Column field="discount_percentage" header="Desc. %">
-                                    <template #body="slotProps">
-                                        {{ slotProps.data.discount_percentage }}%
+                                        {{ slotProps.data.discount_display }}
                                     </template>
                                 </Column>
                                 <Column field="subtotal" header="Subtotal">
@@ -354,6 +429,7 @@ const submit = () => {
                                                 currency="CLP"
                                                 locale="es-CL"
                                                 :min="0"
+                                                :maxFractionDigits="0"
                                                 class="w-full"
                                             />
                                         </div>
@@ -378,20 +454,32 @@ const submit = () => {
                             <template #content>
                                 <div class="space-y-3">
                                     <div class="flex justify-between text-gray-700">
-                                        <span>Subtotal:</span>
-                                        <span class="font-semibold">{{ formatCurrency(subtotal) }}</span>
+                                        <span>Subtotal bruto:</span>
+                                        <span class="font-semibold">{{ formatCurrency(subtotalGross) }}</span>
+                                    </div>
+
+                                    <div class="flex justify-between text-gray-700">
+                                        <span>Descuento promoción:</span>
+                                        <span class="font-semibold">-{{ formatCurrency(promotionDiscountTotal) }}</span>
                                     </div>
 
                                     <div class="flex justify-between items-center">
-                                        <label class="text-sm text-gray-700">Descuento General:</label>
+                                        <label class="text-sm text-gray-700">Descuento manual:</label>
                                         <InputNumber
                                             v-model="form.discount_amount"
                                             mode="currency"
                                             currency="CLP"
                                             locale="es-CL"
                                             :min="0"
+                                            :max="subtotal"
+                                            :maxFractionDigits="0"
                                             class="w-40"
                                         />
+                                    </div>
+
+                                    <div class="flex justify-between text-gray-700">
+                                        <span>Subtotal neto:</span>
+                                        <span class="font-semibold">{{ formatCurrency(subtotalAfterDiscount) }}</span>
                                     </div>
 
                                     <div class="flex justify-between items-center">

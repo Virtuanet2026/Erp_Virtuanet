@@ -199,14 +199,53 @@ Como resultado:
 
     📁 resources/js/composables/useDeleteProducts.js
 
-    Permite reutilizar el mismo mensaje y lógica tanto en index.vue como en edit.vue.
+## Cambios en Promociones y ajustes en Ventas (Rodrigo Martínez)
+## Fecha: 05-02-2026
 
-- Se creó un mensaje de advertencia al eliminar que informa que el hacer esta accion no estará disponible para ventas, compras o reportes.
+Resumen de lo que se hizo:
 
+- **Promociones (CRUD)**: se agregó el flujo completo para crear, editar, listar y eliminar promociones.
+- **Validaciones de promociones**: el porcentaje se limita a 0–100 y el monto fijo empieza desde 1.
+- **Paginación en promociones**: se agregó el bloque de paginación en el listado.
+- **Ventas**: se ajustaron los cálculos para evitar montos negativos y se mejoró el uso de descuentos y stock.
+- **Stock en ventas**: se valida el stock cuando corresponde y se descuenta correctamente.
+- **Mensajes visibles**: cuando hay errores, ahora se muestran en la pantalla de ventas.
+
+Archivos creados en esta pasada:
+
+- [database/migrations/2026_01_26_192914_create_promotions_table.php](database/migrations/2026_01_26_192914_create_promotions_table.php)
+- [database/migrations/2026_02_03_190750_rename_promociones_to_promotions.php](database/migrations/2026_02_03_190750_rename_promociones_to_promotions.php)
+- [database/migrations/2026_02_05_120000_add_deleted_at_to_promotions_table.php](database/migrations/2026_02_05_120000_add_deleted_at_to_promotions_table.php)
+- [database/migrations/2026_02_05_120000_drop_product_stocks_table.php](database/migrations/2026_02_05_120000_drop_product_stocks_table.php)
+- [app/Http/Controllers/PromotionController.php](app/Http/Controllers/PromotionController.php)
+- [app/Models/Promotion.php](app/Models/Promotion.php)
+- [app/Services/PromotionService.php](app/Services/PromotionService.php)
+- [resources/js/Pages/Promotions/Create.vue](resources/js/Pages/Promotions/Create.vue)
+- [resources/js/Pages/Promotions/Edit.vue](resources/js/Pages/Promotions/Edit.vue)
+- [resources/js/Pages/Promotions/Form.vue](resources/js/Pages/Promotions/Form.vue)
+- [resources/js/Pages/Promotions/Index.vue](resources/js/Pages/Promotions/Index.vue)
+- [resources/js/composables/useDeleteProduct.js](resources/js/composables/useDeleteProduct.js)
+- [resources/js/composables/useDeletePromotion.js](resources/js/composables/useDeletePromotion.js)
+- [resources/lang/es/validation.php](resources/lang/es/validation.php)
+- [resources/lang/es/pagination.php](resources/lang/es/pagination.php)
+
+    - Se crearon y ejecutaron 4 nuevas migraciones:
+        - La primera para crear la tabla promociones, la cual en la segunda migracion renombré a 'promotions', para que esté alineada con las demás tablas nombradas en inglés.
+        - La tercera para agregar el deleted_at en la tabla promotions, esto para que al eliminarse un registro de las promociones no se pierda definitivamente y pueda recuperarse en caso de ser necesario.
+        - La cuarta para eliminar la tabla product_stocks, que era una tabla redundante ya que la tabla original y verdaderamente funcional es la tabla product_stock.
+    - Se renombró el archivo useDeleteProducts.js a useDeleteProduct.js para conectar algunas partes del codigo que llamaban a este archivo y se creó el archivo useDeletePromotion.js para reutilizar el mismo mensaje y lógica de eliminación tanto en index.vue como en edit.vue para los productos y las promociones respectivamente.
+    - Se creó el archivo lang para agregar el idioma español en los mensajes de advertencias o error que genera Laravel, ahí dentro de la carpeta "es" se encuentran validation.php que aplica y modifica algunos mensajes y pagination.php que agrega el idioma español al estilo de la paginación.
+
+- Para las promociones se implementó un mensaje de advertencia al eliminar que informa que el hacer esta accion no estará disponible para ventas, compras o reportes.
+
+Respecto a lo que se hizo especificamente en el apartado de crear ventas:
+
+- Se mejoró el buscador de productos que no estaba funcionando y se eliminaron los inputs de descuento y de precio unitario, los cuales aparecian al lado del buscador y no aportaban en nada.
+- Se mejoró el cálculo de descuentos para que no queden montos negativos.
 - Se utilizó Soft Deletes (deleted_at) para:
 
-    - Evitar pérdida de información
+    - Evitar pérdida de información.
 
-    - Permitir auditoría y trazabilidad
+    - Permitir auditoría y trazabilidad.
 
-    - Habilitar reutilización futura de nombres/SKU si se requiere
+    - Habilitar reutilización futura de nombres/SKU si se requiere.

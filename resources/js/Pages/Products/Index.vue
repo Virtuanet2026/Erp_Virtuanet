@@ -14,7 +14,7 @@ import Dropdown from 'primevue/dropdown'
 import Card from 'primevue/card'
 import Tag from 'primevue/tag'
 import Checkbox from 'primevue/checkbox'
-import { useDeleteProduct } from '@/composables/useDeleteProducts'  
+import { useDeleteProduct } from '@/composables/useDeleteProduct'  
 /* =========================
    PROPS
 ========================= */

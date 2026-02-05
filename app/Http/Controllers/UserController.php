@@ -91,30 +91,30 @@ class UserController extends Controller
     /**
      * Mostrar los detalles de un usuario específico.
      */
-    public function show(User $user)
-    {
-        $user->load(['roles', 'company', 'activityLogs' => function ($q) {
-            $q->latest()->limit(10);
-        }]);
+    // public function show(User $user)
+    // {
+    //     $user->load(['roles', 'company', 'activityLogs' => function ($q) {
+    //         $q->latest()->limit(10);
+    //     }]);
 
-        return Inertia::render('Users/Show', [
-            'user' => $user
-        ]);
-    }
+    //     return Inertia::render('Users/Show', [
+    //         'user' => $user
+    //     ]);
+    // }
 
     /**
      * Mostrar el formulario para editar un usuario.
      */
-    public function edit(User $user)
-    {
-        $roles = Role::all();
-        $user->load('roles');
+    // public function edit(User $user)
+    // {
+    //     $roles = Role::all();
+    //     $user->load('roles');
 
-        return Inertia::render('Users/Edit', [
-            'user' => $user,
-            'roles' => $roles
-        ]);
-    }
+    //     return Inertia::render('Users/Edit', [
+    //         'user' => $user,
+    //         'roles' => $roles
+    //     ]);
+    // }
 
     /**
      * Actualizar un usuario existente en la base de datos.

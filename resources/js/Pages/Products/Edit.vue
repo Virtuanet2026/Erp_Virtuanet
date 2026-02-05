@@ -130,6 +130,139 @@ const { deleteProduct } = useDeleteProduct()
                                             <label for="is_active" class="ml-2">Activo</label>
                                         </div>
                                     </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Descripción</label>
+                                        <Textarea
+                                            v-model="form.description"
+                                            rows="4"
+                                            class="w-full"
+                                        />
+                                    </div>
+                                </div>
+                            </template>
+                        </Card>
+
+                        <!-- Códigos de Identificación -->
+                        <Card>
+                            <template #title>
+                                <h3 class="text-lg font-semibold dark:text-white">Códigos de Identificación</h3>
+                            </template>
+
+                            <template #content>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">SKU *</label>
+                                        <InputText
+                                            v-model="form.sku"
+                                            class="w-full"
+                                            :class="{ 'border-red-500': form.errors.sku }"
+                                        />
+                                        <span v-if="form.errors.sku" class="text-red-500 text-sm">
+                                            {{ form.errors.sku }}
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Código de Barras</label>
+                                        <InputText
+                                            v-model="form.barcode"
+                                            class="w-full"
+                                        />
+                                    </div>
+                                </div>
+                            </template>
+                        </Card>
+
+                        <!-- Precios -->
+                        <Card>
+                            <template #title>
+                                <h3 class="text-lg font-semibold dark:text-white">Precios</h3>
+                            </template>
+
+                            <template #content>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Precio de Costo</label>
+                                        <InputNumber
+                                            v-model="form.cost_price"
+                                            mode="currency"
+                                            currency="USD"
+                                            locale="en-US"
+                                            class="w-full"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Precio de Venta *</label>
+                                        <InputNumber
+                                            v-model="form.sale_price"
+                                            mode="currency"
+                                            currency="USD"
+                                            locale="en-US"
+                                            class="w-full"
+                                            :class="{ 'border-red-500': form.errors.sale_price }"
+                                        />
+                                        <span v-if="form.errors.sale_price" class="text-red-500 text-sm">
+                                            {{ form.errors.sale_price }}
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Precio Mayorista</label>
+                                        <InputNumber
+                                            v-model="form.wholesale_price"
+                                            mode="currency"
+                                            currency="USD"
+                                            locale="en-US"
+                                            class="w-full"
+                                        />
+                                    </div>
+                                </div>
+                            </template>
+                        </Card>
+
+                        <!-- Inventario -->
+                        <Card>
+                            <template #title>
+                                <h3 class="text-lg font-semibold dark:text-white">Inventario</h3>
+                            </template>
+
+                            <template #content>
+                                <div class="space-y-4">
+                                    <div class="flex items-center">
+                                        <Checkbox v-model="form.track_stock" binary inputId="track_stock" />
+                                        <label for="track_stock" class="ml-2">Controlar Stock</label>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-medium mb-2">Unidad de Medida</label>
+                                            <Dropdown
+                                                v-model="form.unit"
+                                                :options="unitOptions"
+                                                optionLabel="label"
+                                                optionValue="value"
+                                                class="w-full"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium mb-2">Stock Mínimo</label>
+                                            <InputNumber
+                                                v-model="form.min_stock"
+                                                class="w-full"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label class="block text-sm font-medium mb-2">Stock Máximo</label>
+                                            <InputNumber
+                                                v-model="form.max_stock"
+                                                class="w-full"
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             </template>
                         </Card>

@@ -18,6 +18,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\AccountPayableController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\PromotionController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -55,6 +56,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('customers/{customer}/notes', [CustomerController::class, 'addNote'])->name('customers.notes.store');
 
     // Productos e Inventario
+    Route::get('products/search', [SaleController::class, 'searchProducts'])->name('products.search');
     Route::resource('products', ProductController::class);
     Route::resource('categories', CategoryController::class);
     Route::resource('warehouses', WarehouseController::class);
@@ -74,7 +76,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Ventas
     Route::resource('sales', SaleController::class);
     Route::post('sales/{sale}/payments', [SaleController::class, 'addPayment'])->name('sales.payments.store');
-    Route::get('products/search', [SaleController::class, 'searchProducts'])->name('products.search');
 
     // Proveedores (Compras)
     Route::resource('suppliers', SupplierController::class);
@@ -118,6 +119,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/backup', [SettingController::class, 'createBackup'])->name('backup');
         Route::get('/backups', [SettingController::class, 'listBackups'])->name('backups');
         Route::get('/backups/{filename}', [SettingController::class, 'downloadBackup'])->name('backup.download');
+    });
+
+    // Promociones
+    Route::middleware('permission:promotions.view')->group(function () {
+        Route::get('promotions', [PromotionController::class, 'index'])->name('promotions.index');
+    });
+
+    Route::middleware('permission:promotions.create')->group(function () {
+        Route::get('promotions/create', [PromotionController::class, 'create'])->name('promotions.create');
+        Route::post('promotions', [PromotionController::class, 'store'])->name('promotions.store');
+    });
+
+    Route::middleware('permission:promotions.edit')->group(function () {
+        Route::get('promotions/{promotion}/edit', [PromotionController::class, 'edit'])->name('promotions.edit');
+        Route::put('promotions/{promotion}', [PromotionController::class, 'update'])->name('promotions.update');
+    });
+
+    Route::middleware('permission:promotions.delete')->group(function () {
+        Route::delete('promotions/{promotion}', [PromotionController::class, 'destroy'])->name('promotions.destroy');
+    });
+
+    Route::middleware('permission:promotions.toggle')->group(function () {
+        Route::patch('promotions/{promotion}/toggle', [PromotionController::class, 'toggle'])->name('promotions.toggle');
     });
 });
 

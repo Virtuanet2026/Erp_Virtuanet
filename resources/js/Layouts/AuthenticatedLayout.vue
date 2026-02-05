@@ -73,6 +73,13 @@ const { isDark, toggleTheme } = useTheme();
                                     Compras
                                 </NavLink>
 
+                                <NavLink
+                                    :href="route('promotions.index')"
+                                    :active="route().current('promotions.*')"
+                                >
+                                    Promociones
+                                </NavLink>
+
                                 <NavLink :href="route('reports.index')" :active="route().current('reports.*')">
                                     Reportes
                                 </NavLink>

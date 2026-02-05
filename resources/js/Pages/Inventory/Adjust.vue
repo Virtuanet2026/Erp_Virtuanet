@@ -13,6 +13,9 @@ const props = defineProps({
     warehouses: Array,
 });
 
+// AGREGA ESTO PARA DEBUGGEAR:
+console.log('Warehouses recibidos:', props.warehouses);
+
 const form = useForm({
     product_id: null,
     warehouse_id: null,
@@ -92,7 +95,9 @@ const submit = () => {
                                         class="w-full"
                                         :class="{ 'border-red-500': form.errors.warehouse_id }"
                                     />
-                                    <span v-if="form.errors.warehouse_id" class="text-red-500 text-sm">{{ form.errors.warehouse_id }}</span>
+                                    <span v-if="form.errors.warehouse_id" class="text-red-500 text-sm">
+                                        {{ form.errors.warehouse_id }}
+                                    </span>
                                 </div>
 
                                 <!-- Tipo de Ajuste -->

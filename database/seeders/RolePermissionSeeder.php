@@ -41,6 +41,13 @@ class RolePermissionSeeder extends Seeder
             // Configuración
             'settings.view',
             'settings.edit',
+
+            // Promociones
+            'promotions.view',
+            'promotions.create',
+            'promotions.edit',
+            'promotions.delete',
+            'promotions.toggle',
         ];
 
         foreach ($permissions as $permission) {

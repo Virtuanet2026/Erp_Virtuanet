@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class ProductStock extends Model
 {
-    protected $table = 'product_stock';
+    protected $table = 'product_stocks';
 
     protected $fillable = [
         'product_id',
@@ -34,5 +35,14 @@ class ProductStock extends Model
     public function getAvailableAttribute(): int
     {
         return $this->quantity - $this->reserved;
+    }
+
+    public function getTable(): string
+    {
+        if (Schema::hasTable('product_stocks')) {
+            return 'product_stocks';
+        }
+
+        return 'product_stock';
     }
 }
