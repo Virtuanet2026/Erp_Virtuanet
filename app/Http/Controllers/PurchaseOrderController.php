@@ -91,7 +91,7 @@ class PurchaseOrderController extends Controller
      * Prepara los datos necesarios (Proveedores, Bodegas, Productos) para crear una nueva orden.
      * @return \Inertia\Response
      */
-    public function create()
+    public function create(Request $request)
     {
         $suppliers = Supplier::where('company_id', Auth::user()->company_id)
             ->where('is_active', true)
@@ -109,10 +109,12 @@ class PurchaseOrderController extends Controller
             ->get();
 
         return Inertia::render('PurchaseOrders/Create', [
-            'suppliers' => $suppliers,
-            'warehouses' => $warehouses,
-            'products' => $products,
+            'suppliers' => Supplier::all(),
+            'warehouses' => Warehouse::all(),
+            'products' => Product::all(),
+            'selectedProductId' => (int) $request->query('product_id'), // Captura el ID del carrito
         ]);
+        
     }
     /**
      * Almacena una nueva orden de compra en estado borrador.

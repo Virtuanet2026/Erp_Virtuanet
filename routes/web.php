@@ -22,6 +22,7 @@ use App\Http\Controllers\NotificationController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Artisan;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -133,6 +134,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/backup', [SettingController::class, 'createBackup'])->name('backup');
         Route::get('/backups', [SettingController::class, 'listBackups'])->name('backups');
         Route::get('/backups/{filename}', [SettingController::class, 'downloadBackup'])->name('backup.download');
+    });
+
+    // Inteligencia Artificial
+    Route::prefix('ai')->name('ai.')->group(function () {
+        Route::post('/refresh-stock-analysis', function () {
+            \Illuminate\Support\Facades\Artisan::call('ai:analyze-stock');
+            return back()->with('message', 'Análisis actualizado correctamente');
+        })->name('refresh-analysis');
     });
 });
 

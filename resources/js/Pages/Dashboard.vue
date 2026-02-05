@@ -3,13 +3,13 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Card from 'primevue/card';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
+//import DataTable from 'primevue/datatable';
+//import Column from 'primevue/column';
 import apexcharts from 'vue3-apexcharts';
 import Calendar from 'primevue/calendar'; //nuevo
 import { router } from '@inertiajs/vue3'; //nuevo      
-import Tag from 'primevue/tag';
-import ProgressBar from 'primevue/progressbar';
+import StockPredictionWidget from '@/Components/StockPredictionWidget.vue';
+
 //nueva const
 const props = defineProps({
     kpis: Object,
@@ -361,50 +361,10 @@ const comparisonChartSeries = ref([{
                     </div>
                 </div>
                 
-                <!--Predicciones de Inventario con IA -->
-                <div v-if="true" class="mt-6 mb-6">
-                <!--<div v-if="aiStockPredictions && aiStockPredictions.length > 0" class="mt-6 mb-6">-->
-                    <div class="bg-white dark:bg-gray-800 shadow-md rounded-lg p-5 border-l-4 border-yellow-500">
-                        <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-bold text-gray-800 dark:text-white flex items-center">
-                                <i class="pi pi-sparkles text-yellow-500 mr-2"></i>
-                                Predicciones de Inventario (Inteligencia Artificial)
-                            </h3>
-                            <span class="text-xs text-gray-500 italic">Actualizado cada 24h</span>
-                        </div>
-
-                        <DataTable :value="aiStockPredictions" class="p-datatable-sm text-sm" responsiveLayout="scroll">
-                            <Column field="name" header="Producto" font-bold></Column>
-            
-                            <Column header="Estado de Stock">
-                                <template #body="slotProps">
-                                    <Tag 
-                                        :value="slotProps.data.analysis.dias_hasta_agotamiento <= 0 ? 'Agotado' : 'Quedan ' + slotProps.data.analysis.dias_hasta_agotamiento + ' días'" 
-                                        :severity="getSeverity(slotProps.data.analysis.dias_hasta_agotamiento)" 
-                                    />
-                                </template>
-                            </Column>
-
-                            <Column header="Sugerencia de Reposición">
-                                <template #body="slotProps">
-                                    <span class="text-green-600 font-bold">
-                                        Comprar +{{ slotProps.data.analysis.cantidad_sugerida }} un.
-                                    </span>
-                                </template>
-                            </Column>
-
-                            <Column header="Confianza del Análisis">
-                                <template #body="slotProps">
-                                    <div class="flex items-center gap-2">
-                                        <ProgressBar :value="slotProps.data.analysis.confianza * 100" :showValue="false" style="height: 6px; width: 80px" />
-                                        <span class="text-xs font-medium">{{ (slotProps.data.analysis.confianza * 100).toFixed(0) }}%</span>
-                                    </div>
-                                </template>
-                            </Column>
-                        </DataTable>
-                    </div>
+                <!-- Widget de Predicción de Inventario -->
+                 <div class="mt-6 mb-6">
+                    <StockPredictionWidget :predictions="props.aiStockPredictions" />
                 </div>
-                
                 <!-- Gráficos -->
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Ventas por Día -->
