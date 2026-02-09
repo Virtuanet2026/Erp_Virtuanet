@@ -19,6 +19,7 @@ use App\Http\Controllers\AccountPayableController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\AIAssistantController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -123,6 +124,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
         Route::delete('/{id}', [NotificationController::class, 'destroy'])->name('destroy');
     });
+     // AI Assistant (Chat con IA)
+    Route::post('/ai/chat', [AIAssistantController::class, 'chat'])
+    ->middleware('throttle:20,1')
+    ->name('ai.chat');
+
+
 
     // Configuración
     Route::prefix('settings')->name('settings.')->group(function () {
