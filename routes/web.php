@@ -135,13 +135,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/backups', [SettingController::class, 'listBackups'])->name('backups');
         Route::get('/backups/{filename}', [SettingController::class, 'downloadBackup'])->name('backup.download');
     });
+
+    // AI Assistant (Chat con IA) - requiere autenticación
+    Route::post('/ai/chat', [AIAssistantController::class, 'chat'])
+        ->middleware('throttle:20,1')
+        ->name('ai.chat');
 });
 
-// Testing: AI Assistant SIN autenticación (temporal)
-Route::post('/ai/chat', [AIAssistantController::class, 'chat'])
-    ->middleware('throttle:20,1')
-    ->name('ai.chat');
-
 require __DIR__.'/auth.php';
+
 
  

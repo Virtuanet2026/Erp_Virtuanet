@@ -16,11 +16,6 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        // Excluir /ai/chat de verificación CSRF (solo para testing)
-        $middleware->validateCsrfTokens(except: [
-            '/ai/chat',
-        ]);
-
         // Registrar alias de middleware de Spatie Permission
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

@@ -19,15 +19,6 @@ class AIAssistantController extends Controller
     public function chat(AIAssistantRequest $request)
     {
         $user = Auth::user();
-        
-        // TESTING: Si no hay usuario autenticado, usar el primero disponible
-        if (!$user) {
-            $user = \App\Models\User::first();
-            if (!$user) {
-                return response()->json(['error' => 'No hay usuarios en el sistema'], 500);
-            }
-        }
-        
         $companyId = $user->company_id;
         
         // 1. Obtener contexto del negocio
