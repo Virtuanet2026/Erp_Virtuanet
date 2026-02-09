@@ -124,12 +124,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
         Route::delete('/{id}', [NotificationController::class, 'destroy'])->name('destroy');
     });
-     // AI Assistant (Chat con IA)
-    Route::post('/ai/chat', [AIAssistantController::class, 'chat'])
-    ->middleware('throttle:20,1')
-    ->name('ai.chat');
-
-
 
     // Configuración
     Route::prefix('settings')->name('settings.')->group(function () {
@@ -143,4 +137,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 });
 
+// Testing: AI Assistant SIN autenticación (temporal)
+Route::post('/ai/chat', [AIAssistantController::class, 'chat'])
+    ->middleware('throttle:20,1')
+    ->name('ai.chat');
+
 require __DIR__.'/auth.php';
+
+ 

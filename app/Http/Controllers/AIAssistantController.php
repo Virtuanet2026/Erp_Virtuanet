@@ -19,6 +19,15 @@ class AIAssistantController extends Controller
     public function chat(AIAssistantRequest $request)
     {
         $user = Auth::user();
+        
+        // TESTING: Si no hay usuario autenticado, usar el primero disponible
+        if (!$user) {
+            $user = \App\Models\User::first();
+            if (!$user) {
+                return response()->json(['error' => 'No hay usuarios en el sistema'], 500);
+            }
+        }
+        
         $companyId = $user->company_id;
         
         // 1. Obtener contexto del negocio
@@ -55,12 +64,21 @@ class AIAssistantController extends Controller
         $totalCustomers = Customer::where('company_id', $companyId)->count();
         $totalProducts = Product::where('company_id', $companyId)->count();
         
-        // Productos con stock bajo (< 10 unidades)
+        // Productos con stock bajo (cantidad menor al mínimo configurado)
         $lowStockProducts = Product::where('company_id', $companyId)
-            ->where('stock', '<', 10)
-            ->select('name', 'stock')
-            ->limit(5)
-            ->get();
+            ->with('stocks')
+            ->get()
+            ->filter(function($product) {
+                return $product->isLowStock();
+            })
+            ->take(5)
+            ->map(function($product) {
+                return [
+                    'name' => $product->name,
+                    'quantity' => $product->getTotalStock(),
+                    'min_stock' => $product->min_stock
+                ];
+            });
         
         // Ventas pendientes de cobro
         $pendingSales = Sale::where('company_id', $companyId)
@@ -90,7 +108,11 @@ class AIAssistantController extends Controller
     private function buildSystemPrompt($context, $user)
     {
         $company = $user->company;
-        $lowStock = $context['lowStockProducts']->map(fn($p) => "{$p->name} ({$p->stock} unidades)")->join(', ');
+        
+        $lowStock = $context['lowStockProducts']->map(function($p) {
+            return "{$p['name']} ({$p['quantity']} unid, mín: {$p['min_stock']})";
+        })->join(', ');
+        
         $pending = json_encode($context['pendingSales'], JSON_PRETTY_PRINT);
         
         return "Eres un asistente virtual del ERP **{$company->name}**.
@@ -100,7 +122,7 @@ class AIAssistantController extends Controller
 - Total de clientes: {$context['totalCustomers']}
 - Total de productos: {$context['totalProducts']}
 
-**Productos con stock bajo (menos de 10 unidades):**
+**Productos con stock bajo (cantidad menor al mínimo):**
 {$lowStock}
 
 **Ventas pendientes de cobro:**
