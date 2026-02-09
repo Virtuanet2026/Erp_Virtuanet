@@ -3,12 +3,11 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Card from 'primevue/card';
-//import DataTable from 'primevue/datatable';
-//import Column from 'primevue/column';
 import apexcharts from 'vue3-apexcharts';
 import Calendar from 'primevue/calendar'; //nuevo
 import { router } from '@inertiajs/vue3'; //nuevo      
 import StockPredictionWidget from '@/Components/StockPredictionWidget.vue';
+import AIChatWidget from '@/Components/AIChatWidget.vue';
 
 //nueva const
 const props = defineProps({
@@ -398,7 +397,8 @@ const comparisonChartSeries = ref([{
                             ></apexcharts>
                         </div>
                     </div>
-                <!-- Comparación Mes a Mes -->
+                    
+                    <!-- Comparación Mes a Mes -->
                     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
                         <div class="p-6">
                             <div class="flex items-center justify-between mb-4">
@@ -479,7 +479,11 @@ const comparisonChartSeries = ref([{
                         </div>
                     </div>
                 </div>
-
+                
+                <!-- AIChat Widget -->
+                <div class="mt-6">
+                    <AIChatWidget />
+                </div>
                 <!-- Actividad Reciente -->
                 <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
                     <div class="p-6">
