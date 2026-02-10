@@ -85,4 +85,9 @@ class Customer extends Model
     {
         return $this->credit_limit - $this->current_balance;
     }
+
+    public function sales()
+    {
+        return $this->hasMany(Sale::class);
+    }
 }

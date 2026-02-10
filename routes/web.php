@@ -142,6 +142,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             \Illuminate\Support\Facades\Artisan::call('ai:analyze-stock');
             return back()->with('message', 'Análisis actualizado correctamente');
         })->name('refresh-analysis');
+        // Nueva ruta para el chat
+        Route::post('/chat', [App\Http\Controllers\AIChatController::class, 'sendMessage'])->name('chat.send');
     });
 });
 
