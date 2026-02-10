@@ -6,6 +6,7 @@ import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import NotificationCenter from '@/Components/NotificationCenter.vue';
+import AIChatWidget from '@/Components/AIChatWidget.vue';
 import { Link } from '@inertiajs/vue3';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
@@ -280,6 +281,9 @@ const { isDark, toggleTheme } = useTheme();
             <main>
                 <slot />
             </main>
+            
+            <!-- AI Chat Widget -->
+            <AIChatWidget />
         </div>
     </div>
 </template>
