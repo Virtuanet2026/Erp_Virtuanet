@@ -1,14 +1,21 @@
 <script setup>
 import { Head } from '@inertiajs/vue3'
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import Form from './Form.vue'
 </script>
 
 <template>
     <Head title="Nueva promoción" />
 
-    <div class="p-6 max-w-3xl mx-auto">
-        <h1 class="text-2xl font-bold mb-6">Nueva promoción</h1>
+    <AuthenticatedLayout>
+        <template #header>
+            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+                Nueva promoción
+            </h2>
+        </template>
 
-        <Form submit-url="/promotions" />
-    </div>
+        <div class="p-6 max-w-3xl mx-auto">
+            <Form submit-url="/promotions" />
+        </div>
+    </AuthenticatedLayout>
 </template>

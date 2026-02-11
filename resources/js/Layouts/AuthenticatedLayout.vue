@@ -5,6 +5,7 @@ import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
+import Breadcrumb from '@/Components/Breadcrumb.vue';
 import { Link } from '@inertiajs/vue3';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
@@ -207,6 +208,8 @@ const { isDark, toggleTheme } = useTheme();
                     <slot name="header" />
                 </div>
             </header>
+
+            <Breadcrumb :items="$page.props.breadcrumbs" />
 
             <!-- Page Content -->
             <main>

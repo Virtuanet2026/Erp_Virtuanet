@@ -40,6 +40,16 @@ class PromotionController extends Controller
                 'desde',
                 'hasta',
             ]),
+            'breadcrumbs' => [
+                [
+                    'label' => 'Inicio',
+                    'href' => route('dashboard'),
+                ],
+                [
+                    'label' => 'Promociones',
+                    'href' => route('promotions.index'),
+                ],
+            ],
             'can' => [
                 'create' => auth()->user()->can('promotions.create'),
                 'edit' => auth()->user()->can('promotions.edit'),
@@ -51,7 +61,21 @@ class PromotionController extends Controller
 
     public function create()
     {
-        return Inertia::render('Promotions/Create');
+        return Inertia::render('Promotions/Create', [
+            'breadcrumbs' => [
+                [
+                    'label' => 'Inicio',
+                    'href' => route('dashboard'),
+                ],
+                [
+                    'label' => 'Promociones',
+                    'href' => route('promotions.index'),
+                ],
+                [
+                    'label' => 'Crear',
+                ],
+            ],
+        ]);
     }
 
     public function store(Request $request)
@@ -84,7 +108,22 @@ class PromotionController extends Controller
 
     public function edit(Promotion $promotion)
     {
-        return Inertia::render('Promotions/Edit', ['promotion' => $promotion]);
+        return Inertia::render('Promotions/Edit', [
+            'promotion' => $promotion,
+            'breadcrumbs' => [
+                [
+                    'label' => 'Inicio',
+                    'href' => route('dashboard'),
+                ],
+                [
+                    'label' => 'Promociones',
+                    'href' => route('promotions.index'),
+                ],
+                [
+                    'label' => 'Editar',
+                ],
+            ],
+        ]);
     }
 
     public function update(Request $request, Promotion $promotion)

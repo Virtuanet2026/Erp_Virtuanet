@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3'
 import { ref } from 'vue'
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import ConfirmDialog from 'primevue/confirmdialog'
 import { useDeletePromotion } from '@/composables/useDeletePromotion'
 
@@ -39,20 +40,25 @@ const { deletePromotion } = useDeletePromotion()
 <template>
     <Head title="Promociones" />
 
-    <ConfirmDialog />
+    <AuthenticatedLayout>
+        <template #header>
+            <div class="flex justify-between items-center">
+                <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+                    Promociones
+                </h2>
+                <Link
+                    v-if="can.create"
+                    href="/promotions/create"
+                    class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                >
+                    Nueva promoción
+                </Link>
+            </div>
+        </template>
 
-    <div class="p-6">
-        <div class="flex justify-between items-center mb-6">
-            <h1 class="text-2xl font-bold">Promociones</h1>
+        <ConfirmDialog />
 
-            <Link
-                v-if="can.create"
-                href="/promotions/create"
-                class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-            >
-                Nueva promoción
-            </Link>
-        </div>
+        <div class="p-6">
 
         <!-- Filtros -->
         <div class="bg-white shadow rounded p-4 mb-6">
@@ -226,5 +232,6 @@ const { deletePromotion } = useDeletePromotion()
                 </template>
             </div>
         </div>
-    </div>
+        </div>
+    </AuthenticatedLayout>
 </template>

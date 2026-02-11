@@ -1,5 +1,6 @@
 <script setup>
 import { Head } from '@inertiajs/vue3'
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import Form from './Form.vue'
 
 defineProps({
@@ -10,13 +11,19 @@ defineProps({
 <template>
     <Head title="Editar promoción" />
 
-    <div class="p-6 max-w-3xl mx-auto">
-        <h1 class="text-2xl font-bold mb-6">Editar promoción</h1>
+    <AuthenticatedLayout>
+        <template #header>
+            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+                Editar promoción
+            </h2>
+        </template>
 
-        <Form
-            :promotion="promotion"
-            :submit-url="`/promotions/${promotion.id}`"
-            method="put"
-        />
-    </div>
+        <div class="p-6 max-w-3xl mx-auto">
+            <Form
+                :promotion="promotion"
+                :submit-url="`/promotions/${promotion.id}`"
+                method="put"
+            />
+        </div>
+    </AuthenticatedLayout>
 </template>
