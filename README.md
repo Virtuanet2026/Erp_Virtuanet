@@ -161,8 +161,9 @@ Este proyecto es propiedad de **Virtuanet**. Todos los derechos reservados.
 
 **Desarrollado con ❤️ por Virtuanet**
 
-## Búsqueda avanzada de productos e implementación de filtros (Rodrigo Martínez)
-## Fecha: 21-01-2026
+## Búsqueda avanzada de productos e implementación de filtros
+**Autor:** Rodrigo Martínez  
+**Fecha:** 21-01-2026
 
 - Se implementaron filtros de búsqueda en el módulo de productos utilizando Eloquent, sin uso de Full-Text ni Laravel Scout. Opté por Eloquent estándar en lugar de full-text o Scout para mantener el sistema simple y compatible con MariaDB, esto permite futuras mejoras si el volumen de datos aumenta.
 
@@ -184,8 +185,9 @@ Como resultado:
 
 - El resumen visual facilita la interpretación del estado del inventario.
 
-## Optimización en la funcion de editar y eliminar productos (Rodrigo Martínez)
-## Fecha: 22-01-2026
+## Optimización en la funcion de editar y eliminar productos 
+**Autor:** Rodrigo Martínez  
+**Fecha:** 22-01-2026
 
 - Para la mejora en el botón de editar se creó la vista:
 
@@ -201,6 +203,10 @@ Como resultado:
 
     Permite reutilizar el mismo mensaje y lógica tanto en index.vue como en edit.vue.
 
+## Cambios en Promociones y ajustes en Ventas
+**Autor:** Rodrigo Martínez  
+**Fecha:** 05-02-2026
+
 - Se creó un mensaje de advertencia al eliminar que informa que el hacer esta accion no estará disponible para ventas, compras o reportes.
 
 - Se utilizó Soft Deletes (deleted_at) para:
@@ -209,4 +215,70 @@ Como resultado:
 
     - Permitir auditoría y trazabilidad
 
-    - Habilitar reutilización futura de nombres/SKU si se requiere
+    - Habilitar reutilización futura de nombres/SKU si se requiere.
+
+## Implementación de breadcrumbs de navegación 
+**Autor:** Rodrigo Martínez  
+**Fecha:** 11-02-2026
+
+Resumen de lo que se hizo:
+
+- **Componente Breadcrumb reutilizable** para navegación consistente en el sistema.
+- **Integración con rutas de Inertia** para generar migas automáticamente cuando no se envían manualmente. 
+- **Render en el layout principal** para que aparezcan en todas las vistas autenticadas.
+
+Archivo creado:
+
+- [resources/js/Components/Breadcrumb.vue](resources/js/Components/Breadcrumb.vue)
+
+Archivos actualizados:
+
+- [resources/js/Layouts/AuthenticatedLayout.vue](resources/js/Layouts/AuthenticatedLayout.vue): se renderiza el componente y se consume `$page.props.breadcrumbs`.
+- [app/Http/Controllers/PromotionController.php](app/Http/Controllers/PromotionController.php): se agregaron breadcrumbs explícitos en `index`, `create` y `edit` para promociones.
+
+- Se implementaron breadcrumbs en todas las páginas autenticadas, cada vista incluye un enlace al Dashboard (Inicio) y, en el caso de vistas dependientes (ej: Crear o Editar), se agrega otro enlace que apunta a la vista anterior correspondiente.
+
+Breadcrumbs agregados en la sección promociones:
+
+- **Promociones / Listado**: Inicio → Promociones
+- **Promociones / Crear**: Inicio → Promociones → Crear
+- **Promociones / Editar**: Inicio → Promociones → Editar
+
+Ajustes de navegación:
+
+- Para rutas de inventario (`inventory.movements`, `inventory.adjust`, `inventory.transfer`), el crumb **Inventario** apunta a `inventory.movements`.
+
+## Módulo de Proveedores (Suppliers) y breadcrumbs en Compras
+**Autor:** Rodrigo Martínez  
+**Fecha:** 11-02-2026
+
+Resumen de lo que se hizo:
+
+- **Completación del módulo de Proveedores** con todas las vistas necesarias para el CRUD (Create, Read, Update, Delete).
+- **Página de detalle de proveedores** con información del proveedor y estadísticas clave.
+- **Breadcrumbs de navegación** integrados en la sección de Compras/Proveedores.
+- **Validaciones y manejo de errores** en formularios con PrimeVue.
+
+Archivos creados:
+
+- [resources/js/Pages/Suppliers/Form.vue](resources/js/Pages/Suppliers/Form.vue): componente de formulario reutilizable para crear y editar proveedores.
+- [resources/js/Pages/Suppliers/Create.vue](resources/js/Pages/Suppliers/Create.vue): vista para crear nuevo proveedor.
+- [resources/js/Pages/Suppliers/Edit.vue](resources/js/Pages/Suppliers/Edit.vue): vista para editar proveedor existente.
+- [resources/js/Pages/Suppliers/Show.vue](resources/js/Pages/Suppliers/Show.vue): vista de detalle del proveedor con estadísticas.
+
+Archivos actualizados:
+
+- [app/Http/Controllers/SupplierController.php](app/Http/Controllers/SupplierController.php): se agregaron breadcrumbs explícitos en `index`, `create`, `edit` y `show`.
+- [resources/js/Layouts/AuthenticatedLayout.vue](resources/js/Layouts/AuthenticatedLayout.vue): se hicieron modificaciones para que se renderizen los nuevos breadcrumbs.
+
+- La vista de detalle (Show) incluye tarjetas de estadísticas que muestran:
+    - Total de compras realizadas al proveedor
+    - Cantidad de órdenes de compra pendientes
+    - Deuda actual del proveedor
+
+Breadcrumbs agregados en la sección Compras/Proveedores:
+
+- **Proveedores / Listado**: Inicio → Compras
+- **Proveedores / Crear**: Inicio → Compras → Nuevo Proveedor
+- **Proveedores / Editar**: Inicio → Compras → Editar
+- **Proveedores / Detalle**: Inicio → Compras → Detalle

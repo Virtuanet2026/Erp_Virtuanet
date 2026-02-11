@@ -53,6 +53,10 @@ class SupplierController extends Controller
         return Inertia::render('Suppliers/Index', [
             'suppliers' => $suppliers,
             'filters' => $request->only(['search', 'type', 'is_active', 'with_debt']),
+            'breadcrumbs' => [
+                ['label' => 'Inicio', 'href' => route('dashboard')],
+                ['label' => 'Compras'],
+            ],
             'stats' => [
                 'total' => Supplier::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->count(),
                 'active' => Supplier::when(Auth::user()->company_id, fn($q) => $q->where('company_id', Auth::user()->company_id))->where('is_active', true)->count(),
@@ -67,7 +71,13 @@ class SupplierController extends Controller
      */
     public function create()
     {
-        return Inertia::render('Suppliers/Create');
+        return Inertia::render('Suppliers/Create', [
+            'breadcrumbs' => [
+                ['label' => 'Inicio', 'href' => route('dashboard')],
+                ['label' => 'Compras', 'href' => route('suppliers.index')],
+                ['label' => 'Nuevo Proveedor'],
+            ],
+        ]);
     }
     /**
      * Almacena un nuevo proveedor y registra la acción en el log de auditoría.
@@ -124,6 +134,11 @@ class SupplierController extends Controller
 
         return Inertia::render('Suppliers/Show', [
             'supplier' => $supplier,
+            'breadcrumbs' => [
+                ['label' => 'Inicio', 'href' => route('dashboard')],
+                ['label' => 'Compras', 'href' => route('suppliers.index')],
+                ['label' => 'Detalle'],
+            ],
             'stats' => [
                 'total_purchases' => $supplier->purchaseOrders()->where('status', 'confirmed')->sum('total'),
                 'pending_orders' => $supplier->purchaseOrders()->where('status', 'pending')->count(),
@@ -140,6 +155,11 @@ class SupplierController extends Controller
     {
         return Inertia::render('Suppliers/Edit', [
             'supplier' => $supplier,
+            'breadcrumbs' => [
+                ['label' => 'Inicio', 'href' => route('dashboard')],
+                ['label' => 'Compras', 'href' => route('suppliers.index')],
+                ['label' => 'Editar'],
+            ],
         ]);
     }
     /**
