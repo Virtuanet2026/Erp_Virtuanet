@@ -2,6 +2,13 @@
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import axios from 'axios'
 import { useTheme } from '@/composables/useTheme'
+import { marked } from 'marked'
+
+// Configurar marked
+marked.setOptions({
+  breaks: true,
+  gfm: true
+})
 
 // Estado reactivo
 const isOpen = ref(false)
@@ -144,6 +151,11 @@ onMounted(() => {
 watch(messages, () => {
   saveHistory()
 }, { deep: true })
+
+// Renderizar Markdown
+const renderMarkdown = (text) => {
+  return marked(text)
+}
 </script>
 
 <template>
@@ -243,8 +255,8 @@ watch(messages, () => {
                         d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
               </div>
-              <div class="bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-4 py-2 rounded-xl">
-                {{ message.content }}
+              <div class="bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-4 py-2 rounded-xl markdown-content">
+                <div v-html="renderMarkdown(message.content)"></div>
               </div>
             </div>
           </div>
@@ -329,5 +341,95 @@ watch(messages, () => {
 /* Smooth scroll */
 .overflow-y-auto {
   scroll-behavior: smooth;
+}
+
+/* Estilos para Markdown renderizado */
+.markdown-content :deep(h1),
+.markdown-content :deep(h2),
+.markdown-content :deep(h3),
+.markdown-content :deep(h4),
+.markdown-content :deep(h5),
+.markdown-content :deep(h6) {
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.25;
+}
+
+.markdown-content :deep(h1) { font-size: 1.5rem; }
+.markdown-content :deep(h2) { font-size: 1.25rem; }
+.markdown-content :deep(h3) { font-size: 1.125rem; }
+.markdown-content :deep(h4) { font-size: 1rem; }
+
+.markdown-content :deep(p) {
+  margin-bottom: 0.5rem;
+}
+
+.markdown-content :deep(ul),
+.markdown-content :deep(ol) {
+  margin-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-content :deep(li) {
+  margin-bottom: 0.25rem;
+}
+
+.markdown-content :deep(strong) {
+  font-weight: 700;
+}
+
+.markdown-content :deep(em) {
+  font-style: italic;
+}
+
+.markdown-content :deep(code) {
+  background-color: rgba(0, 0, 0, 0.1);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-family: monospace;
+}
+
+.markdown-content :deep(pre) {
+  background-color: rgba(0, 0, 0, 0.1);
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+  overflow-x: auto;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-content :deep(pre code) {
+  background-color: transparent;
+  padding: 0;
+}
+
+.markdown-content :deep(hr) {
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  margin: 0.75rem 0;
+}
+
+.markdown-content :deep(blockquote) {
+  border-left: 3px solid rgba(0, 0, 0, 0.2);
+  padding-left: 1rem;
+  margin-left: 0;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.dark .markdown-content :deep(code) {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark .markdown-content :deep(pre) {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark .markdown-content :deep(hr) {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark .markdown-content :deep(blockquote) {
+  border-left-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.7);
 }
 </style>

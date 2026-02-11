@@ -26,6 +26,7 @@
         "@primevue/themes": "^4.5.4",
         "apexcharts": "^5.3.6",
         "chart.js": "^4.5.1",
+        "marked": "^17.0.1",
         "primeicons": "^7.0.0",
         "primevue": "^4.5.4",
         "vue3-apexcharts": "^1.10.0"
