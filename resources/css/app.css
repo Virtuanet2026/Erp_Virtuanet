@@ -2,3 +2,41 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Refinamiento para PrimeVue en Modo Oscuro (UI-001) */
+.dark .p-datatable {
+    border: 1px solid #334155; /* slate-700 */
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* Suavizar el encabezado de las tablas */
+.dark .p-datatable .p-datatable-thead > tr > th {
+    background: #1e293b !important; /* slate-800 */
+    color: #f8fafc !important;     /* slate-50 */
+    border-bottom: 1px solid #334155 !important;
+    font-weight: 600;
+}
+
+/* Filas con mejor contraste */
+.dark .p-datatable .p-datatable-tbody > tr {
+    background: #0f172a !important; /* slate-900 */
+    color: #cbd5e1 !important;     /* slate-300 */
+}
+
+/* Efecto Hover para que sepa dónde está el mouse */
+.dark .p-datatable .p-datatable-tbody > tr:hover {
+    background: #1e293b !important;
+    transition: background 0.2s ease;
+}
+
+/* Ajuste para los inputs de búsqueda */
+.dark .p-inputtext {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
+}
+
+.dark .p-inputtext:focus {
+    border-color: #3b82f6 !important; /* Azul para resaltar el foco */
+    box-shadow: 0 0 0 1px #3b82f6 !important;
+}

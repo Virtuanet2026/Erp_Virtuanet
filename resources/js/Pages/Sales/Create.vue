@@ -36,6 +36,7 @@ const props = defineProps({
     paymentMethods: Array
 });
 
+
 const form = useForm({
     customer_id: null,
     document_type: 'factura',
@@ -201,23 +202,41 @@ const submit = () => {
 
 </script>
 
+
+
 <template>
     <Head title="Nueva Venta" ></Head>
 
     <AuthenticatedLayout>
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                <div class="mb-6 flex justify-between items-center">
-                    <h2 class="text-3xl font-bold text-gray-800 dark:text-white">Nueva Venta</h2>
-                    <Link :href="route('sales.index')">
-                        <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" text></Button>
-                    </Link>
+        <template #header>
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
+                        Nueva Venta
+                    </h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Registre una nueva transacción de salida</p>
                 </div>
+                <Link :href="route('sales.index')">
+                    <Button 
+                        label="Volver" 
+                        icon="pi pi-arrow-left" 
+                        severity="secondary" 
+                        text 
+                        class="font-bold dark:text-gray-300"
+                    ></Button>
+                </Link>
+            </div>
+        </template>
 
+        <div class="py-12 bg-gray-50 dark:bg-gray-900 min-h-screen">
+            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+                
                 <form @submit.prevent="submit">
-                    <Card class="mb-6">
+                    <Card class="mb-6 shadow-sm border dark:border-gray-700">
                         <template #title>
-                            <h3 class="text-lg font-semibold dark:text-white">Información General</h3>
+                            <h3 class="text-lg font-semibold dark:text-white flex items-center gap-2">
+                                <i class="pi pi-info-circle text-blue-500"></i> Información General
+                            </h3>
                         </template>
                         <template #content>
                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -261,13 +280,15 @@ const submit = () => {
                         </template>
                     </Card>
 
-                    <Card class="mb-6">
+                    <Card class="mb-6 shadow-sm border dark:border-gray-700">
                         <template #title>
-                            <h3 class="text-lg font-semibold dark:text-white">Productos de la Venta</h3>
+                            <h3 class="text-lg font-semibold dark:text-white flex items-center gap-2">
+                                <i class="pi pi-shopping-cart text-green-500"></i> Productos de la Venta
+                            </h3>
                         </template>
                         <template #content>
-                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6 items-end">
-                                <FormField label="Buscar Producto" class="md:col-span-4" helpText="Busque por nombre o SKU">
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6 items-end bg-gray-50 dark:bg-gray-800/40 p-4 rounded-xl border dark:border-gray-700">
+                                <FormField label="Buscar Producto" class="md:col-span-4" helpText="Nombre o SKU">
                                     <AutoComplete 
                                         v-model="selectedProduct" 
                                         :suggestions="productSuggestions" 
@@ -275,7 +296,6 @@ const submit = () => {
                                         @item-select="onProductSelect"
                                         optionLabel="name" 
                                         dataKey="id"
-                                        :minLength="1"
                                         placeholder="Escribe para buscar..."
                                         class="w-full"
                                         appendTo="body" 
@@ -290,15 +310,15 @@ const submit = () => {
                                 </FormField>
 
                                 <FormField label="Cantidad" class="md:col-span-2">
-                                    <InputNumber v-model="quantity" :min="0.01" :minFractionDigits="2" class="w-full"></InputNumber>
+                                    <InputNumber v-model="quantity" :min="0.01" :minFractionDigits="2" class="w-full" />
                                 </FormField>
 
-                                <FormField label="Precio Unit." class="md:col-span-2" helpText="Precio de venta actual">
-                                    <InputNumber v-model="unitPrice" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
+                                <FormField label="Precio Unit." class="md:col-span-2">
+                                    <InputNumber v-model="unitPrice" mode="currency" currency="CLP" locale="es-CL" class="w-full" />
                                 </FormField>
 
                                 <FormField label="Desc. %" class="md:col-span-2">
-                                    <InputNumber v-model="discountPercentage" suffix="%" :min="0" :max="100" class="w-full"></InputNumber>
+                                    <InputNumber v-model="discountPercentage" suffix="%" :min="0" :max="100" class="w-full" />
                                 </FormField>
 
                                 <div class="md:col-span-2">
@@ -310,19 +330,15 @@ const submit = () => {
                                         class="w-full"
                                         severity="success"
                                         :disabled="!selectedProduct"
-                                    ></Button>
+                                    />
                                 </div>
                             </div>
 
                             <div class="border-t dark:border-gray-700 pt-4">
-                                <DataTable :value="form.items" responsiveLayout="scroll" class="p-datatable-sm">
+                                <DataTable :value="form.items" responsiveLayout="scroll" class="p-datatable-sm overflow-hidden rounded-lg">
                                     <Column field="product_name" header="Producto"></Column>
                                     <Column field="product_sku" header="SKU"></Column>
-                                    <Column field="quantity" header="Cant.">
-                                        <template #body="slotProps">
-                                            {{ slotProps.data.quantity.toFixed(2) }}
-                                        </template>
-                                    </Column>
+                                    <Column field="quantity" header="Cant."></Column>
                                     <Column field="unit_price" header="Precio">
                                         <template #body="slotProps">
                                             {{ formatCurrency(slotProps.data.unit_price) }}
@@ -337,74 +353,102 @@ const submit = () => {
                                     </Column>
                                     <Column header="Acciones">
                                         <template #body="slotProps">
-                                            <Button 
-                                                icon="pi pi-trash" 
-                                                severity="danger" 
-                                                text 
-                                                @click="removeItem(slotProps.index)" 
-                                            ></Button>
+                                            <Button icon="pi pi-trash" severity="danger" text @click="removeItem(slotProps.index)" />
                                         </template>
                                     </Column>
                                 </DataTable>
                                 
-                                <div v-if="form.items.length === 0" class="text-center py-8 text-gray-500 bg-gray-50 dark:bg-gray-800/50 rounded-lg mt-2 border-2 border-dashed dark:border-gray-700">
-                                    No hay productos añadidos a la venta
+                                <div v-if="form.items.length === 0" class="text-center py-12 text-gray-500 bg-gray-50 dark:bg-gray-800/20 rounded-lg mt-2 border-2 border-dashed dark:border-gray-700">
+                                    <i class="pi pi-box text-3xl mb-2 block opacity-20"></i>
+                                    No hay productos añadidos
                                 </div>
                                 <FormField :error="form.errors.items" class="mt-2"></FormField>
                             </div>
                         </template>
-                     </Card>
+                    </Card>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <Card>
+                        <Card class="shadow-sm border dark:border-gray-700">
                             <template #title><h3 class="text-md font-semibold dark:text-white">Pago y Notas</h3></template>
-                            <template #content class="space-y-4">
-                                <FormField label="Método de Pago">
-                                    <Dropdown v-model="form.payment_method" :options="paymentMethods" optionLabel="label" optionValue="value" class="w-full"></Dropdown>
-                                </FormField>
-                                <div class="grid grid-cols-2 gap-4 mt-4">
-                                    <FormField label="Monto inicial">
-                                        <InputNumber v-model="form.payment_amount" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
+                            <template #content>
+                                <div class="space-y-4">
+                                    <FormField label="Método de Pago">
+                                        <Dropdown v-model="form.payment_method" :options="paymentMethods" optionLabel="label" optionValue="value" class="w-full"></Dropdown>
                                     </FormField>
-                                    <FormField label="Referencia Pago">
-                                        <InputText v-model="form.payment_reference" placeholder="N° Op." class="w-full"></InputText>
-                                    </FormField>
-                                </div>
-                                <div class="mt-4">
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <FormField label="Monto inicial">
+                                            <InputNumber v-model="form.payment_amount" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
+                                        </FormField>
+                                        <FormField label="Referencia Pago">
+                                            <InputText v-model="form.payment_reference" placeholder="N° Op." class="w-full"></InputText>
+                                        </FormField>
+                                    </div>
                                     <FormField label="Notas adicionales">
-                                        <Textarea v-model="form.notes" rows="3" class="w-full"></Textarea>
+                                        <Textarea v-model="form.notes" rows="3" class="w-full" placeholder="Información extra de la venta..."></Textarea>
                                     </FormField>
                                 </div>
                             </template>
                         </Card>
 
-                        <Card>
-                            <template #title><h3 class="text-md font-semibold dark:text-white">Resumen de Venta</h3></template>
+                        <Card class="shadow-sm border dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30">
+                            <template #title><h3 class="text-md font-semibold dark:text-white">Resumen Final</h3></template>
                             <template #content>
-                                <div class="space-y-4">
-                                    <div class="flex justify-between">
-                                        <span>Subtotal</span>
-                                        <span class="font-bold">{{ formatCurrency(subtotal) }}</span>
+                                <div class="flex flex-col gap-4">
+                                    <div class="flex justify-between items-center px-2">
+                                        <span class="text-gray-600 dark:text-gray-400 font-medium">Subtotal</span>
+                                        <span class="text-xl font-bold dark:text-white">{{ formatCurrency(subtotal) }}</span>
                                     </div>
-                                    <div class="flex justify-between items-center">
-                                        <span>Descuento General</span>
-                                        <InputNumber v-model="form.discount_amount" mode="currency" currency="CLP" locale="es-CL" class="w-40"></InputNumber>
+
+                                    <div class="flex justify-between items-center px-2">
+                                        <span class="text-gray-600 dark:text-gray-400 font-medium">Descuento General</span>
+                                        <div class="w-48">
+                                            <InputNumber 
+                                                v-model="form.discount_amount" 
+                                                mode="currency" 
+                                                currency="CLP" 
+                                                locale="es-CL" 
+                                                inputClass="text-right w-full" 
+                                                class="w-full"
+                                            />
+                                        </div>
                                     </div>
-                                    <div class="flex justify-between items-center">
-                                        <span>Impuesto (%)</span>
-                                        <InputNumber v-model="form.tax_rate" suffix="%" class="w-24"></InputNumber>
+
+                                    <div class="flex justify-between items-center px-2">
+                                        <span class="text-gray-600 dark:text-gray-400 font-medium">Impuesto (%)</span>
+                                        <div class="w-48">
+                                            <InputNumber 
+                                                v-model="form.tax_rate" 
+                                                suffix="%" 
+                                                inputClass="text-right w-full" 
+                                                class="w-full"
+                                            />
+                                        </div>
                                     </div>
-                                    <div class="flex justify-between text-xl font-bold pt-4 border-t dark:border-gray-700">
-                                        <span>TOTAL</span>
-                                        <span class="text-blue-600 dark:text-blue-400">{{ formatCurrency(total) }}</span>
+
+                                    <div class="border-t-2 border-dashed dark:border-gray-700 my-2"></div>
+
+                                    <div class="flex justify-between items-end px-2 py-2 bg-blue-50/50 dark:bg-blue-900/20 rounded-lg">
+                                        <span class="text-xl font-black dark:text-white mb-1">TOTAL</span>
+                                        <span class="text-4xl font-black text-blue-600 dark:text-blue-400 tracking-tighter">
+                                            {{ formatCurrency(total) }}
+                                        </span>
                                     </div>
                                 </div>
                             </template>
                         </Card>
                     </div>
 
-                    <div class="flex justify-end gap-3">
-                        <Button label="Guardar Venta" icon="pi pi-check" severity="success" size="large" :loading="form.processing" :disabled="form.items.length === 0" type="submit"></Button>
+                    <div class="flex justify-end">
+                        <Button 
+                            label="Confirmar y Guardar Venta" 
+                            icon="pi pi-check" 
+                            severity="success" 
+                            size="large" 
+                            class="px-8 py-4 shadow-lg"
+                            :loading="form.processing" 
+                            :disabled="form.items.length === 0" 
+                            type="submit"
+                        />
                     </div>
                 </form>
             </div>
@@ -412,8 +456,7 @@ const submit = () => {
         <LoadingSpinner 
             :show="form.processing" 
             overlay 
-            message="Guardando información, por favor espere..." 
+            message="Procesando venta..." 
         />
     </AuthenticatedLayout>
 </template>
-

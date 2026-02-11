@@ -81,44 +81,58 @@ const formatDate = (date) => {
     <Head title="Movimientos de Inventario" ></Head>
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <div class="bg-white dark:bg-gray-800 shadow">
+            <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white leading-tight">
                     Movimientos de Inventario
                 </h2>
-                <div class="flex gap-2">
+                <div class="flex gap-3">
                     <Link :href="route('inventory.adjust')">
-                        <Button label="Ajustar Stock" icon="pi pi-wrench" severity="warning" :disabled="isLoading" ></Button>
+                        <Button 
+                            label="Ajustar Stock" 
+                            icon="pi pi-wrench" 
+                            severity="warning" 
+                            raised 
+                            :disabled="isLoading" 
+                        />
                     </Link>
                     <Link :href="route('inventory.transfer')">
-                        <Button label="Transferir" icon="pi pi-arrow-right-arrow-left" severity="info" :disabled="isLoading" ></Button>
+                        <Button 
+                            label="Transferir" 
+                            icon="pi pi-arrow-right-arrow-left" 
+                            severity="info" 
+                            raised 
+                            :disabled="isLoading" 
+                        />
                     </Link>
                 </div>
             </div>
-        </template>
+        </div>
 
-        <div class="py-12">
+        <div class="py-12 bg-gray-50 dark:bg-gray-900 min-h-screen">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                <Card>
+                
+                <Card class="border dark:border-gray-700 shadow-sm">
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Buscar</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Buscar Producto</label>
                                 <InputText
                                     v-model="search"
-                                    placeholder="Producto, referencia..."
+                                    placeholder="Nombre de producto, SKU o referencia..."
                                     @input="filterMovements"
-                                    class="w-full"
+                                    class="w-full font-normal"
                                     :disabled="isLoading"
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo de Movimiento</label>
                                 <Dropdown
                                     v-model="type"
                                     :options="typeOptions"
                                     optionLabel="label"
                                     optionValue="value"
+                                    placeholder="Todos los tipos"
                                     @change="filterMovements"
                                     class="w-full"
                                     :disabled="isLoading"
@@ -126,19 +140,20 @@ const formatDate = (date) => {
                             </div>
                             <div class="flex items-end">
                                 <Button
-                                    label="Limpiar"
+                                    label="Limpiar Filtros"
                                     icon="pi pi-filter-slash"
                                     severity="secondary"
+                                    outlined
                                     @click="search = ''; type = ''; filterMovements();"
                                     class="w-full"
                                     :disabled="isLoading"
-                                ></Button>
+                                />
                             </div>
                         </div>
                     </template>
                 </Card>
 
-                <Card>
+                <Card class="border dark:border-gray-700 shadow-sm overflow-hidden">
                     <template #content>
                         <div v-if="isLoading">
                             <SkeletonLoader :rows="10" :columns="8" />
@@ -151,21 +166,23 @@ const formatDate = (date) => {
                             :rows="20"
                             :rowsPerPageOptions="[10, 20, 50]"
                             stripedRows
-                            class="dark:bg-gray-800"
+                            responsiveLayout="scroll"
+                            class="p-datatable-sm"
                         >
                             <Column field="created_at" header="Fecha" sortable style="min-width: 180px">
                                 <template #body="slotProps">
-                                    <span class="text-sm dark:text-gray-300">
+                                    <span class="text-sm dark:text-gray-300 font-medium">
                                         {{ formatDate(slotProps.data.created_at) }}
                                     </span>
                                 </template>
                             </Column>
 
-                            <Column field="type" header="Tipo" sortable>
+                            <Column field="type" header="Tipo">
                                 <template #body="slotProps">
                                     <Tag
                                         :value="slotProps.data.type"
                                         :severity="getTypeSeverity(slotProps.data.type)"
+                                        class="uppercase text-[10px]"
                                     />
                                 </template>
                             </Column>
@@ -174,42 +191,51 @@ const formatDate = (date) => {
                                 <template #body="slotProps">
                                     <div>
                                         <div class="font-semibold dark:text-white">{{ slotProps.data.product?.name }}</div>
-                                        <div class="text-sm text-gray-500 dark:text-gray-400">
+                                        <div class="text-xs text-gray-500 dark:text-gray-400">
                                             SKU: {{ slotProps.data.product?.sku }}
                                         </div>
                                     </div>
                                 </template>
                             </Column>
 
-                            <Column field="warehouse.name" header="Almacén" sortable>
+                            <Column field="warehouse.name" header="Almacén">
                                 <template #body="slotProps">
-                                    <span class="dark:text-gray-300">{{ slotProps.data.warehouse?.name }}</span>
+                                    <div class="flex items-center gap-2 dark:text-gray-300">
+                                        <i class="pi pi-building text-xs text-gray-400"></i>
+                                        {{ slotProps.data.warehouse?.name }}
+                                    </div>
                                 </template>
                             </Column>
 
                             <Column field="quantity" header="Cantidad" sortable>
                                 <template #body="slotProps">
-                                    <span :class="slotProps.data.quantity > 0 ? 'text-green-600 font-semibold' : 'text-red-600 font-semibold'">
+                                    <span :class="[
+                                        'text-lg font-bold',
+                                        slotProps.data.quantity > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+                                    ]">
                                         {{ slotProps.data.quantity > 0 ? '+' : '' }}{{ slotProps.data.quantity }}
                                     </span>
                                 </template>
                             </Column>
 
-                            <Column field="unit_cost" header="Costo Unit." sortable>
+                            <Column field="unit_cost" header="Costo Unit.">
                                 <template #body="slotProps">
-                                    <span class="dark:text-gray-300">{{ formatCurrency(slotProps.data.unit_cost || 0) }}</span>
+                                    <span class="dark:text-gray-300 font-medium">{{ formatCurrency(slotProps.data.unit_cost || 0) }}</span>
                                 </template>
                             </Column>
 
                             <Column field="reference" header="Referencia">
                                 <template #body="slotProps">
-                                    <span class="text-sm dark:text-gray-400">{{ slotProps.data.reference || '-' }}</span>
+                                    <span class="text-xs dark:text-gray-400 italic">{{ slotProps.data.reference || '-' }}</span>
                                 </template>
                             </Column>
 
-                            <Column field="user.name" header="Usuario">
+                            <Column field="user.name" header="Responsable">
                                 <template #body="slotProps">
-                                    <span class="text-sm dark:text-gray-300">{{ slotProps.data.user?.name }}</span>
+                                    <div class="flex items-center gap-2 text-sm dark:text-gray-300">
+                                        <i class="pi pi-user text-[10px] text-blue-500"></i>
+                                        {{ slotProps.data.user?.name }}
+                                    </div>
                                 </template>
                             </Column>
                         </DataTable>
@@ -219,24 +245,3 @@ const formatDate = (date) => {
         </div>
     </AuthenticatedLayout>
 </template>
-
-<style scoped>
-:deep(.p-datatable .p-datatable-tbody > tr:nth-child(even)) {
-    background-color: rgba(0, 0, 0, 0.02);
-}
-
-:deep(.dark .p-datatable .p-datatable-tbody > tr:nth-child(even)) {
-    background-color: rgba(255, 255, 255, 0.02);
-}
-
-:deep(.p-datatable .p-datatable-thead > tr > th) {
-    background-color: #f3f4f6;
-    color: #374151;
-    font-weight: 600;
-}
-
-:deep(.dark .p-datatable .p-datatable-thead > tr > th) {
-    background-color: #1f2937;
-    color: #e5e7eb;
-}
-</style>

@@ -147,48 +147,58 @@ const confirmDeleteSale = (sale) => {
     <Head title="Ventas" ></Head>
 
     <AuthenticatedLayout>
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                <div class="mb-6 flex justify-between items-center">
-                    <h2 class="text-3xl font-bold text-gray-800">Ventas</h2>
-                    <Link :href="route('sales.create')">
-                        <Button label="Nueva Venta" icon="pi pi-plus" ></Button>
-                    </Link>
-                </div>
+        <div class="bg-white dark:bg-gray-800 shadow">
+            <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white leading-tight">
+                    Gestión de Ventas
+                </h2>
+                <Link :href="route('sales.create')">
+                    <Button label="Nueva Venta" icon="pi pi-plus" severity="success" raised />
+                </Link>
+            </div>
+        </div>
 
+        <div class="py-12 bg-gray-50 dark:bg-gray-900 min-h-screen">
+            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+                
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                     <Card v-for="(stat, index) in [
-                        { label: 'Total Ventas', val: formatCurrency(stats.total_sales), color: 'text-blue-600' },
-                        { label: 'Por Cobrar', val: formatCurrency(stats.pending_amount), color: 'text-orange-600' },
-                        { label: 'N° Ventas', val: stats.sales_count, color: 'text-green-600' },
-                        { label: 'Ventas Hoy', val: formatCurrency(stats.today_sales), color: 'text-purple-600' }
-                    ]" :key="index">
+                        { label: 'Total Ventas', val: formatCurrency(stats.total_sales), color: 'text-blue-600 dark:text-blue-400', icon: 'pi-shopping-cart', bg: 'bg-blue-50 dark:bg-blue-900/20' },
+                        { label: 'Por Cobrar', val: formatCurrency(stats.pending_amount), color: 'text-orange-600 dark:text-orange-400', icon: 'pi-wallet', bg: 'bg-orange-50 dark:bg-orange-900/20' },
+                        { label: 'N° Ventas', val: stats.sales_count, color: 'text-green-600 dark:text-green-400', icon: 'pi-chart-line', bg: 'bg-green-50 dark:bg-green-900/20' },
+                        { label: 'Ventas Hoy', val: formatCurrency(stats.today_sales), color: 'text-purple-600 dark:text-purple-400', icon: 'pi-calendar', bg: 'bg-purple-50 dark:bg-purple-900/20' }
+                    ]" :key="index" class="border dark:border-gray-700 shadow-sm bg-white dark:bg-gray-800/50 transition-all hover:shadow-md">
                         <template #content>
-                            <div class="text-center">
-                                <div class="text-gray-500 text-sm mb-2">{{ stat.label }}</div>
-                                <div :class="['text-2xl font-bold', stat.color]">
-                                    {{ stat.val }}
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <div class="text-gray-500 dark:text-gray-400 text-sm font-medium mb-1">{{ stat.label }}</div>
+                                    <div :class="['text-2xl font-bold', stat.color]">
+                                        {{ stat.val }}
+                                    </div>
+                                </div>
+                                <div :class="['p-3 rounded-xl', stat.bg, stat.color]">
+                                    <i :class="['pi text-2xl', stat.icon]"></i>
                                 </div>
                             </div>
                         </template>
                     </Card>
                 </div>
 
-                <Card class="mb-6">
+                <Card class="mb-6 border dark:border-gray-700 shadow-sm">
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
                             <div class="col-span-1 md:col-span-3 lg:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Buscar</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Buscar</label>
                                 <InputText
                                     v-model="search"
                                     placeholder="Número, cliente..."
-                                    class="w-full"
+                                    class="w-full font-normal"
                                     @keyup.enter="applyFilters"
                                     :disabled="isLoading"
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Tipo</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
                                 <Dropdown
                                     v-model="documentType"
                                     :options="documentTypes"
@@ -200,7 +210,7 @@ const confirmDeleteSale = (sale) => {
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Pago</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Pago</label>
                                 <Dropdown
                                     v-model="paymentStatus"
                                     :options="paymentStatuses"
@@ -212,7 +222,7 @@ const confirmDeleteSale = (sale) => {
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Estado</label>
                                 <Dropdown
                                     v-model="status"
                                     :options="statuses"
@@ -224,14 +234,14 @@ const confirmDeleteSale = (sale) => {
                                 />
                             </div>
                             <div class="flex items-end gap-2">
-                                <Button label="Filtrar" icon="pi pi-search" @click="applyFilters" class="flex-1" :loading="isLoading" ></Button>
-                                <Button label="Limpiar" icon="pi pi-times" @click="clearFilters" severity="secondary" outlined :disabled="isLoading" ></Button>
+                                <Button label="Filtrar" icon="pi pi-search" @click="applyFilters" class="flex-1" :loading="isLoading" />
+                                <Button label="Limpiar" icon="pi pi-times" @click="clearFilters" severity="secondary" outlined :disabled="isLoading" />
                             </div>
                         </div>
                     </template>
                 </Card>
 
-                <Card>
+                <Card class="border dark:border-gray-700 shadow-sm overflow-hidden">
                     <template #content>
                         <div v-if="isLoading" class="p-4">
                             <SkeletonLoader :rows="10" :columns="9" />
@@ -244,12 +254,13 @@ const confirmDeleteSale = (sale) => {
                                 stripedRows
                                 :paginator="false"
                                 responsiveLayout="scroll"
+                                class="p-datatable-sm"
                             >
                                 <Column field="sale_number" header="Número" sortable>
                                     <template #body="slotProps">
                                         <Link
                                             :href="route('sales.show', slotProps.data.id)"
-                                            class="text-blue-600 hover:underline font-medium"
+                                            class="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                                         >
                                             {{ slotProps.data.serie }}-{{ String(slotProps.data.correlative).padStart(8, '0') }}
                                         </Link>
@@ -263,20 +274,20 @@ const confirmDeleteSale = (sale) => {
                                         />
                                     </template>
                                 </Column>
-                                <Column field="customer.name" header="Cliente" sortable />
+                                <Column field="customer.name" header="Cliente" sortable class="dark:text-gray-300" />
                                 <Column field="sale_date" header="Fecha" sortable>
                                     <template #body="slotProps">
-                                        {{ formatDateLiteral(slotProps.data.sale_date) }}
+                                        <span class="dark:text-gray-300">{{ formatDateLiteral(slotProps.data.sale_date) }}</span>
                                     </template>
                                 </Column>
                                 <Column field="total" header="Total" sortable>
                                     <template #body="slotProps">
-                                        <span class="font-semibold">{{ formatCurrency(slotProps.data.total) }}</span>
+                                        <span class="font-semibold dark:text-white">{{ formatCurrency(slotProps.data.total) }}</span>
                                     </template>
                                 </Column>
                                 <Column field="balance" header="Saldo" sortable>
                                     <template #body="slotProps">
-                                        <span :class="slotProps.data.balance > 0 ? 'text-orange-600 font-semibold' : 'text-gray-400'">
+                                        <span :class="slotProps.data.balance > 0 ? 'text-orange-600 dark:text-orange-400 font-semibold' : 'text-gray-400 dark:text-gray-500'">
                                             {{ formatCurrency(slotProps.data.balance) }}
                                         </span>
                                     </template>
@@ -303,7 +314,6 @@ const confirmDeleteSale = (sale) => {
                                             <Link :href="route('sales.show', slotProps.data.id)">
                                                 <Button icon="pi pi-eye" severity="info" text rounded />
                                             </Link>
-
                                             <Button 
                                                 icon="pi pi-trash" 
                                                 severity="danger" 
@@ -312,13 +322,13 @@ const confirmDeleteSale = (sale) => {
                                                 @click="confirmDeleteSale(slotProps.data)"
                                                 :disabled="isLoading"
                                             />
-                                    </div>
-                                </template>
-                            </Column>
+                                        </div>
+                                    </template>
+                                </Column>
                             </DataTable>
 
-                            <div class="flex justify-between items-center mt-4" v-if="sales.links.length > 3">
-                                <div class="text-sm text-gray-600">
+                            <div class="flex justify-between items-center mt-4 p-4 border-t dark:border-gray-700" v-if="sales.links.length > 3">
+                                <div class="text-sm text-gray-600 dark:text-gray-400">
                                     Mostrando {{ sales.from }} - {{ sales.to }} de {{ sales.total }} resultados
                                 </div>
                                 <div class="flex gap-1">
@@ -327,10 +337,10 @@ const confirmDeleteSale = (sale) => {
                                             v-if="link.url"
                                             :href="link.url"
                                             :class="[
-                                                'px-3 py-2 text-sm rounded',
+                                                'px-3 py-2 text-sm rounded transition-colors',
                                                 link.active
-                                                    ? 'bg-blue-600 text-white'
-                                                    : 'bg-white text-gray-700 hover:bg-gray-100'
+                                                    ? 'bg-blue-600 text-white shadow-sm'
+                                                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border dark:border-gray-600'
                                             ]"
                                             v-html="link.label"
                                         />

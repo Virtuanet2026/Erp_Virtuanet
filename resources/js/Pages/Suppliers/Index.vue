@@ -86,77 +86,48 @@ const formatCurrency = (value) => {
     <Head title="Proveedores" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <div class="bg-white dark:bg-gray-800 shadow">
+            <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800 dark:text-white leading-tight">
                     Módulo de Compras
                 </h2>
                 <Link :href="route('suppliers.create')">
-                    <Button label="Nuevo Proveedor" icon="pi pi-plus" />
+                    <Button label="Nuevo Proveedor" icon="pi pi-plus" severity="success" raised />
                 </Link>
             </div>
-        </template>
+        </div>
 
-        <div class="py-12">
+        <div class="py-12 bg-gray-50 dark:bg-gray-900 min-h-screen">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-                <!-- Stats Cards -->
+                
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <Card class="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                    <Card v-for="(stat, index) in [
+                        { label: 'Total Proveedores', val: stats.total, color: 'text-blue-600 dark:text-blue-400', icon: 'pi-building', bg: 'bg-blue-50 dark:bg-blue-900/20' },
+                        { label: 'Activos', val: stats.active, color: 'text-green-600 dark:text-green-400', icon: 'pi-check-circle', bg: 'bg-green-50 dark:bg-green-900/20' },
+                        { label: 'Con Deuda', val: stats.with_debt, color: 'text-orange-600 dark:text-orange-400', icon: 'pi-exclamation-circle', bg: 'bg-orange-50 dark:bg-orange-900/20' },
+                        { label: 'Deuda Total', val: formatCurrency(stats.total_debt), color: 'text-purple-600 dark:text-purple-400', icon: 'pi-dollar', bg: 'bg-purple-50 dark:bg-purple-900/20' }
+                    ]" :key="index" class="border dark:border-gray-700 shadow-sm bg-white dark:bg-gray-800/50 transition-all hover:shadow-md">
                         <template #content>
-                            <div class="flex justify-between items-start">
+                            <div class="flex justify-between items-center">
                                 <div>
-                                    <div class="text-sm opacity-90">Total Proveedores</div>
-                                    <div class="text-3xl font-bold mt-2">{{ stats.total }}</div>
+                                    <div class="text-gray-500 dark:text-gray-400 text-sm font-medium mb-1">{{ stat.label }}</div>
+                                    <div :class="['text-3xl font-bold', stat.color]">
+                                        {{ stat.val }}
+                                    </div>
                                 </div>
-                                <i class="pi pi-building text-4xl opacity-30"></i>
-                            </div>
-                        </template>
-                    </Card>
-
-                    <Card class="bg-gradient-to-br from-green-500 to-green-600 text-white">
-                        <template #content>
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <div class="text-sm opacity-90">Activos</div>
-                                    <div class="text-3xl font-bold mt-2">{{ stats.active }}</div>
+                                <div :class="['p-3 rounded-xl', stat.bg, stat.color]">
+                                    <i :class="['pi text-2xl', stat.icon]"></i>
                                 </div>
-                                <i class="pi pi-check-circle text-4xl opacity-30"></i>
-                            </div>
-                        </template>
-                    </Card>
-
-                    <Card class="bg-gradient-to-br from-orange-500 to-orange-600 text-white">
-                        <template #content>
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <div class="text-sm opacity-90">Con Deuda</div>
-                                    <div class="text-3xl font-bold mt-2">{{ stats.with_debt }}</div>
-                                </div>
-                                <i class="pi pi-exclamation-circle text-4xl opacity-30"></i>
-                            </div>
-                        </template>
-                    </Card>
-
-                    <Card class="bg-gradient-to-br from-purple-500 to-purple-600 text-white">
-                        <template #content>
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <div class="text-sm opacity-90">Deuda Total</div>
-                                    <div class="text-2xl font-bold mt-2">{{ formatCurrency(stats.total_debt) }}</div>
-                                </div>
-                                <i class="pi pi-dollar text-4xl opacity-30"></i>
                             </div>
                         </template>
                     </Card>
                 </div>
 
-                <!-- Tabs Navigation -->
-                <Card>
+                <Card class="border dark:border-gray-700 shadow-sm overflow-hidden bg-white dark:bg-gray-800/40">
                     <template #content>
-                        <TabView>
+                        <TabView class="custom-tabs">
                             <TabPanel header="Proveedores">
-                                <!-- Filters -->
-                                <div class="mb-6">
+                                <div class="mb-6 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border dark:border-gray-700">
                                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                                         <div>
                                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Buscar</label>
@@ -191,9 +162,10 @@ const formatCurrency = (value) => {
                                         </div>
                                         <div class="flex items-end">
                                             <Button
-                                                label="Limpiar"
+                                                label="Limpiar Filtros"
                                                 icon="pi pi-filter-slash"
                                                 severity="secondary"
+                                                outlined
                                                 @click="search = ''; type = ''; isActive = ''; filterSuppliers();"
                                                 class="w-full"
                                             />
@@ -201,27 +173,27 @@ const formatCurrency = (value) => {
                                     </div>
                                 </div>
 
-                                <!-- Table -->
                                 <DataTable
                                     :value="suppliers.data"
                                     paginator
                                     :rows="20"
                                     :rowsPerPageOptions="[10, 20, 50]"
                                     stripedRows
-                                    class="dark:bg-gray-800"
+                                    class="p-datatable-sm"
+                                    responsiveLayout="scroll"
                                 >
                                     <Column field="name" header="Nombre" sortable>
                                         <template #body="slotProps">
                                             <div>
                                                 <div class="font-semibold dark:text-white">{{ slotProps.data.name }}</div>
-                                                <div class="text-sm text-gray-500 dark:text-gray-400">
+                                                <div class="text-sm text-gray-500 dark:text-gray-400 uppercase">
                                                     {{ slotProps.data.document_type }}: {{ slotProps.data.document_number }}
                                                 </div>
                                             </div>
                                         </template>
                                     </Column>
 
-                                    <Column field="type" header="Tipo" sortable>
+                                    <Column field="type" header="Tipo">
                                         <template #body="slotProps">
                                             <Tag
                                                 :value="slotProps.data.type === 'empresa' ? 'Empresa' : 'Persona'"
@@ -230,36 +202,34 @@ const formatCurrency = (value) => {
                                         </template>
                                     </Column>
 
-                                    <Column field="email" header="Contacto" sortable>
+                                    <Column field="email" header="Contacto">
                                         <template #body="slotProps">
-                                            <div class="text-sm dark:text-gray-300">
-                                                <div v-if="slotProps.data.email">
-                                                    <i class="pi pi-envelope mr-2"></i>{{ slotProps.data.email }}
+                                            <div class="text-sm dark:text-gray-300 space-y-1">
+                                                <div v-if="slotProps.data.email" class="flex items-center gap-2">
+                                                    <i class="pi pi-envelope text-blue-500 text-xs"></i>{{ slotProps.data.email }}
                                                 </div>
-                                                <div v-if="slotProps.data.phone">
-                                                    <i class="pi pi-phone mr-2"></i>{{ slotProps.data.phone }}
+                                                <div v-if="slotProps.data.phone" class="flex items-center gap-2">
+                                                    <i class="pi pi-phone text-green-500 text-xs"></i>{{ slotProps.data.phone }}
                                                 </div>
                                             </div>
                                         </template>
                                     </Column>
 
-                                    <Column field="credit_days" header="Crédito" sortable>
+                                    <Column field="credit_days" header="Crédito">
                                         <template #body="slotProps">
-                                            <span class="text-sm dark:text-gray-300">
-                                                {{ slotProps.data.credit_days }} días
-                                            </span>
+                                            <span class="dark:text-gray-300">{{ slotProps.data.credit_days }} días</span>
                                         </template>
                                     </Column>
 
                                     <Column field="current_balance" header="Saldo" sortable>
                                         <template #body="slotProps">
-                                            <span :class="slotProps.data.current_balance > 0 ? 'text-red-600 font-semibold' : 'text-gray-500 dark:text-gray-400'">
+                                            <span :class="slotProps.data.current_balance > 0 ? 'text-red-600 dark:text-red-400 font-bold' : 'text-gray-500 dark:text-gray-400'">
                                                 {{ formatCurrency(slotProps.data.current_balance) }}
                                             </span>
                                         </template>
                                     </Column>
 
-                                    <Column field="is_active" header="Estado" sortable>
+                                    <Column field="is_active" header="Estado">
                                         <template #body="slotProps">
                                             <Tag
                                                 :value="slotProps.data.is_active ? 'Activo' : 'Inactivo'"
@@ -270,20 +240,14 @@ const formatCurrency = (value) => {
 
                                     <Column header="Acciones">
                                         <template #body="slotProps">
-                                            <div class="flex gap-2">
+                                            <div class="flex gap-1">
                                                 <Link :href="route('suppliers.show', slotProps.data.id)">
-                                                    <Button icon="pi pi-eye" severity="info" size="small" text />
+                                                    <Button icon="pi pi-eye" severity="info" text rounded />
                                                 </Link>
                                                 <Link :href="route('suppliers.edit', slotProps.data.id)">
-                                                    <Button icon="pi pi-pencil" severity="warning" size="small" text />
+                                                    <Button icon="pi pi-pencil" severity="warning" text rounded />
                                                 </Link>
-                                                <Button
-                                                    icon="pi pi-trash"
-                                                    severity="danger"
-                                                    size="small"
-                                                    text
-                                                    @click="deleteSupplier(slotProps.data)"
-                                                />
+                                                <Button icon="pi pi-trash" severity="danger" text rounded @click="deleteSupplier(slotProps.data)" />
                                             </div>
                                         </template>
                                     </Column>
@@ -291,42 +255,28 @@ const formatCurrency = (value) => {
                             </TabPanel>
 
                             <TabPanel header="Órdenes de Compra">
-                                <div class="text-center py-12">
-                                    <i class="pi pi-shopping-cart text-6xl text-gray-300 mb-4"></i>
-                                    <p class="text-gray-500 dark:text-gray-400 mb-4">Gestión de Órdenes de Compra</p>
+                                <div class="text-center py-20 bg-gray-50 dark:bg-gray-800/20 rounded-xl border-2 border-dashed dark:border-gray-700">
+                                    <i class="pi pi-shopping-cart text-6xl text-gray-300 dark:text-gray-600 mb-4 block"></i>
+                                    <p class="text-gray-500 dark:text-gray-400 mb-6">Gestión de Órdenes de Compra</p>
                                     <Link :href="route('purchase-orders.index')">
-                                        <Button label="Ver Órdenes de Compra" icon="pi pi-arrow-right" />
+                                        <Button label="Ver Órdenes de Compra" icon="pi pi-arrow-right" raised />
                                     </Link>
                                 </div>
                             </TabPanel>
 
-                            <TabPanel header="Recepciones">
-                                <div class="text-center py-12">
-                                    <i class="pi pi-inbox text-6xl text-gray-300 mb-4"></i>
-                                    <p class="text-gray-500 dark:text-gray-400 mb-4">Gestión de Recepciones de Mercancía</p>
-                                    <Link :href="route('receptions.index')">
-                                        <Button label="Ver Recepciones" icon="pi pi-arrow-right" />
-                                    </Link>
-                                </div>
-                            </TabPanel>
-
-                            <TabPanel header="Gastos">
-                                <div class="text-center py-12">
-                                    <i class="pi pi-money-bill text-6xl text-gray-300 mb-4"></i>
-                                    <p class="text-gray-500 dark:text-gray-400 mb-4">Gestión de Gastos Operativos</p>
-                                    <Link :href="route('expenses.index')">
-                                        <Button label="Ver Gastos" icon="pi pi-arrow-right" />
-                                    </Link>
-                                </div>
-                            </TabPanel>
-
-                            <TabPanel header="Cuentas por Pagar">
-                                <div class="text-center py-12">
-                                    <i class="pi pi-wallet text-6xl text-gray-300 mb-4"></i>
-                                    <p class="text-gray-500 dark:text-gray-400 mb-4">Gestión de Cuentas por Pagar</p>
-                                    <Link :href="route('accounts-payable.index')">
-                                        <Button label="Ver Cuentas por Pagar" icon="pi pi-arrow-right" />
-                                    </Link>
+                            <TabPanel header="Otros (Recepciones, Gastos, Cuentas)">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div v-for="link in [
+                                        { label: 'Recepciones', route: 'receptions.index', icon: 'pi-inbox' },
+                                        { label: 'Gastos', route: 'expenses.index', icon: 'pi-money-bill' },
+                                        { label: 'Cuentas x Pagar', route: 'accounts-payable.index', icon: 'pi-wallet' }
+                                    ]" :key="link.label" class="p-6 text-center border dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                                        <i :class="['pi text-3xl mb-3 text-blue-500', link.icon]"></i>
+                                        <p class="text-sm font-medium dark:text-white mb-4">{{ link.label }}</p>
+                                        <Link :href="route(link.route)">
+                                            <Button label="Acceder" size="small" text />
+                                        </Link>
+                                    </div>
                                 </div>
                             </TabPanel>
                         </TabView>
@@ -338,24 +288,3 @@ const formatCurrency = (value) => {
         <ConfirmDialog />
     </AuthenticatedLayout>
 </template>
-
-<style scoped>
-:deep(.p-datatable .p-datatable-tbody > tr:nth-child(even)) {
-    background-color: rgba(0, 0, 0, 0.02);
-}
-
-:deep(.dark .p-datatable .p-datatable-tbody > tr:nth-child(even)) {
-    background-color: rgba(255, 255, 255, 0.02);
-}
-
-:deep(.p-datatable .p-datatable-thead > tr > th) {
-    background-color: #f3f4f6;
-    color: #374151;
-    font-weight: 600;
-}
-
-:deep(.dark .p-datatable .p-datatable-thead > tr > th) {
-    background-color: #1f2937;
-    color: #e5e7eb;
-}
-</style>
