@@ -32,11 +32,11 @@ return new class extends Migration
 
     /**
      * Revierte la sincronización (no es posible sin datos anteriores, 
-     * pero dejamos esta nota para auditoría).
+     * pero dejo esta nota para auditoría).
      */
     public function down(): void
     {
-        // No podemos revertir sin guardar los valores anteriores
+        // No se puede revertir sin guardar los valores anteriores
         // Esta migración es de reparación de integridad de datos
         $this->command->warn('Se ha sincronizado total_stock. No se puede revertir sin datos anteriores.');
     }
