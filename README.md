@@ -282,3 +282,38 @@ Breadcrumbs agregados en la sección Compras/Proveedores:
 - **Proveedores / Crear**: Inicio → Compras → Nuevo Proveedor
 - **Proveedores / Editar**: Inicio → Compras → Editar
 - **Proveedores / Detalle**: Inicio → Compras → Detalle
+
+## Sistema de Predicción de Stock con IA (DeepSeek)
+**Autor:** Rodrigo Martínez  
+**Fecha:** 05-03-2026
+
+Resumen de lo que se hizo:
+
+- **Motor de predicción con IA**: Analiza 90 días de historial de ventas con la API DeepSeek (deepseek-chat) para predecir días hasta agotamiento de stock y cantidades óptimas de compra.
+- **Notificaciones predictivas**: Sistema que genera alertas cuando el stock está próximo a agotarse (<7 días) y sugiere cantidad a comprar para reaprovisionamiento.
+- **Prevención de duplicados**: Registro de alertas en base de datos con validación de 48 horas para evitar notificaciones repetidas.
+- **Integración con broadcast**: Las alertas se envían en tiempo real vía WebSocket (Laravel Broadcast) al centro de notificaciones del frontend.
+- **Sincronización de datos**: Migración que repara desincronización entre `products.total_stock` y la suma de `product_stock` por almacén.
+
+Archivos creados:
+
+- [app/Services/StockPredictionService.php](app/Services/StockPredictionService.php): Servicio principal que analiza productos con IA y envía notificaciones.
+- [app/Console/Commands/AnalyzeStock.php](app/Console/Commands/AnalyzeStock.php): Comando CLI para ejecutar análisis manual o programado (`php artisan ai:analyze-stock`).
+- [app/Notifications/PredictedStockAlertNotification.php](app/Notifications/PredictedStockAlertNotification.php): Construcción de notificaciones con payload de datos de producto y predicción.
+- [app/Models/StockAlertLog.php](app/Models/StockAlertLog.php): Modelo para registrar historial de alertas enviadas.
+- [database/migrations/2026_03_05_synchronize_product_stock.php](database/migrations/2026_03_05_synchronize_product_stock.php): Migración que sincroniza stock total con suma de almacenes.
+- [resources/js/Components/NotificationCenter.vue](resources/js/Components/NotificationCenter.vue): Componente de campana con notificaciones en tiempo real.
+
+Archivos actualizados:
+
+- [app/Http/Controllers/ProductController.php](app/Http/Controllers/ProductController.php): Normalización de valores de stock con `max(0, value)`.
+- [app/Http/Controllers/SaleController.php](app/Http/Controllers/SaleController.php): Aplicación de normalización en listado de ventas.
+- [app/Http/Controllers/AIChatController.php](app/Http/Controllers/AIChatController.php): Inclusión de contexto de stock bajo en respuestas de IA.
+- [config/services.php](config/services.php): Configuración de variables `DEEPSEEK_API_KEY` y `DEEPSEEK_API_URL`.
+
+Funcionalidades:
+
+- **Análisis automático**: El comando puede ejecutarse manualmente o programarse en el scheduler de Laravel.
+- **Lógica de predicción**: Si días ≤ 7 → Generar alerta + sugerir compra (máximo stock - stock actual); Si días > 7 → Sin recomendación.
+- **Alertas en tiempo real**: Notificaciones almacenadas en BD y enviadas vía broadcast a usuarios con rol Super Admin o Gerente.
+- **Centro de notificaciones**: Componente que muestra alertas con ícono, color y nivel de severidad, con opción de marcar como leído.

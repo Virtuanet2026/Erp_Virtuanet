@@ -17,17 +17,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 /**
  * Controlador para la gestión del catálogo de productos e inventario.
- * Se encarga de la administración de SKUs, precios (costo, venta, mayorista),
- * categorización y el control de existencias físicas distribuidas en múltiples bodegas.
- * Incluye lógica para el seguimiento de movimientos históricos de stock.
  */
 class ProductController extends Controller
 {
-    /**
-     * Muestra el catálogo de productos con filtros avanzados de búsqueda y alertas de stock.
-     * @param  \Illuminate\Http\Request  $request Filtros: search (nombre/SKU), category_id, is_active, low_stock.
-     * @return \Inertia\Response Renderiza la vista Products/Index con KPIs de inventario.
-     */
     public function index(Request $request)
     {
         $query = Product::with(['category', 'stocks.warehouse'])
@@ -35,14 +27,12 @@ class ProductController extends Controller
                 $q->where('company_id', Auth::user()->company_id);
             });
 
-        // Filtros
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $search = $request->search;
-                // Usamos ilike para ignorar mayúsculas/minúsculas en PostgreSQL
-                $q->where('name', 'ilike', "%{$search}%")
-                    ->orWhere('sku', 'ilike', "%{$search}%")
-                    ->orWhere('barcode', 'ilike', "%{$search}%");
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%")
+                    ->orWhere('barcode', 'like', "%{$search}%");
             });
         }
 
@@ -53,7 +43,7 @@ class ProductController extends Controller
         if ($request->has('is_active') && $request->is_active !== null) {
             $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
         }
-        // Solo filtrar por stock bajo si el usuario activó explícitamente el filtro
+
         if ($request->boolean('low_stock')) {
             $query->whereHas('stocks', function ($q) {
                 $q->select('product_id')
@@ -63,12 +53,6 @@ class ProductController extends Controller
         }
 
         $products = $query->latest()->paginate(15);
-
-        // Calcular y agregar el stock total de todos los almacenes
-        //$products->getCollection()->transform(function ($product) {
-            //$product->total_stock = $product->stocks->sum('quantity');
-            //return $product;
-        //});
 
         return Inertia::render('Products/Index', [
             'products' => $products,
@@ -86,10 +70,7 @@ class ProductController extends Controller
             ]
         ]);
     }
-    /**
-     * Prepara el formulario de creación cargando categorías y bodegas activas.
-     * @return \Inertia\Response
-     */
+
     public function create()
     {
         return Inertia::render('Products/Create', [
@@ -166,11 +147,6 @@ class ProductController extends Controller
         return redirect()->route('products.index')
             ->with('success', 'Producto creado exitosamente');
     }
-    /**
-     * Muestra la ficha técnica del producto, stock por bodega y últimos movimientos.
-     * @param  \App\Models\Product  $product
-     * @return \Inertia\Response
-     */
     public function show(Product $product)
     {
         $product->load(['category', 'stocks.warehouse', 'movements' => function ($q) {
@@ -179,14 +155,10 @@ class ProductController extends Controller
 
         return Inertia::render('Products/Show', [
             'product' => $product,
-            'total_stocks' => $product->total_stock,
+            'total_stocks' => max(0, $product->total_stock),
         ]);
     }
-    /**
-     * Muestra el formulario de edición con los datos actuales del producto.
-     * @param  \App\Models\Product  $product
-     * @return \Inertia\Response
-     */
+
     public function edit(Product $product)
     {
         $product->load('stocks');
@@ -197,12 +169,6 @@ class ProductController extends Controller
             'warehouses' => Warehouse::where('company_id', Auth::user()->company_id)->where('is_active', true)->get(),
         ]);
     }
-    /**
-     * Actualiza la información comercial y técnica del producto.
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\Product  $product
-     * @return \Illuminate\Http\RedirectResponse
-     */
     public function update(Request $request, Product $product)
     {
         $validated = $request->validate([
@@ -238,7 +204,6 @@ class ProductController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
-        // Verificar stock bajo y enviar notificación
         $totalStock = $product->stock()->sum('quantity');
         if ($totalStock <= $product->min_stock && $totalStock > 0) {
             $managers = User::role(['Super Admin', 'Gerente'])

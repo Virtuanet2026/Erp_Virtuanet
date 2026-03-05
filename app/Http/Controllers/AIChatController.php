@@ -14,17 +14,14 @@ class AIChatController extends Controller
     public function sendMessage(Request $request)
     {
         $userMessage = $request->input('message');
-
-        // 1. Recopilar contexto para que la IA "sepa" de qué habla
         $context = $this->getBusinessContext();
 
         try {
-            // 2. Llamada a la API de DeepSeek
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . env('DEEPSEEK_API_KEY'),
                 'Content-Type' => 'application/json',
             ])
-            ->withoutVerifying() // <--- SE INSERTA AQUÍ para omitir la verificación SSL en local
+            ->withoutVerifying()
             ->post('https://api.deepseek.com/v1/chat/completions', [
                 'model' => 'deepseek-chat',
                 'messages' => [
@@ -38,7 +35,6 @@ class AIChatController extends Controller
                 'temperature' => 0.3,
             ]);
 
-            // Verificamos si la respuesta fue exitosa
             if ($response->successful()) {
                 return response()->json([
                     'reply' => $response->json()['choices'][0]['message']['content']
@@ -56,11 +52,10 @@ class AIChatController extends Controller
 
     private function getBusinessContext()
     {
-        // Extraemos solo lo necesario para no saturar el prompt
         return [
             'ventas_hoy' => Sale::whereDate('created_at', Carbon::today())->sum('total'),
             'productos_stock_bajo' => Product::whereColumn('total_stock', '<=', 'min_stock')
-                                            ->limit(10) //Para no saturar IA con demasiados productos
+                                            ->limit(10)
                                             ->get(['name', 'total_stock', 'min_stock']),
             'mejor_cliente_mes' => Customer::withCount(['sales' => function($q) {
                                                 $q->whereMonth('created_at', Carbon::now()->month);

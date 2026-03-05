@@ -32,7 +32,7 @@
         <tbody>
             @foreach($products as $product)
                 @php
-                    $totalStock = $product->stocks->sum('quantity');
+                    $totalStock = max(0, $product->stocks->sum('quantity'));
                     $value = $totalStock * $product->cost_price;
                 @endphp
             <tr>

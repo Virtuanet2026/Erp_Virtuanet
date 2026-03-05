@@ -172,7 +172,7 @@ class DashboardController extends Controller
             ->groupBy('module')
             ->get();
         // Obtener predicciones de la IA (leemos de la caché)
-        $aiStockPredictions = $aiService->analyzeAllProducts($companyId);
+        $aiStockPredictionsData = $aiService->analyzeAllProducts($companyId);
         
         return Inertia::render('Dashboard', [
             'kpis' => [
@@ -215,7 +215,7 @@ class DashboardController extends Controller
                 'topCustomers' => $topCustomers,
                 'topProducts' => $topProducts,
             ],
-            'aiStockPredictions' => $aiStockPredictions
+            'aiStockPredictions' => $aiStockPredictionsData['results'] ?? []
         ]);    
     }
     

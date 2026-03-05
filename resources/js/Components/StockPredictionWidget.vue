@@ -1,6 +1,6 @@
 <script setup>
 import { router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import Button from 'primevue/button';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -8,7 +8,14 @@ import Tag from 'primevue/tag';
 import ProgressBar from 'primevue/progressbar';
 
 const props = defineProps({
-    predictions: Array
+    predictions: {
+        type: Array,
+        default: () => []
+    }
+});
+
+const validPredictions = computed(() => {
+    return (props.predictions || []).filter(p => p.analysis && p.analysis.dias_hasta_agotamiento !== undefined);
 });
 
 const isRefreshing = ref(false);
@@ -34,6 +41,19 @@ const getSeverity = (days) => {
     if (days <= 5) return 'warning';
     return 'success';
 };
+
+const getDaysLabel = (days) => {
+    const normalizedDays = Math.max(0, Number(days || 0));
+    if (normalizedDays === 0) {
+        return 'Agotado';
+    }
+
+    return `${normalizedDays} días`;
+};
+
+const getSuggestedQty = (quantity) => {
+    return Math.max(0, Number(quantity || 0));
+};
 </script>
 
 <template>
@@ -51,11 +71,17 @@ const getSeverity = (days) => {
             />
         </div>
 
-        <DataTable :value="predictions" responsiveLayout="scroll" class="p-datatable-sm">
-            <Column field="name" header="Producto"></Column>
-            <Column header="Días Restantes">
+        <DataTable :value="validPredictions" responsiveLayout="scroll" class="p-datatable-sm">
+            <template #empty>
+                <div class="text-center py-4 text-gray-400">
+                    <i class="pi pi-inbox text-3xl mb-2"></i>
+                    <p>No hay predicciones disponibles</p>
+                </div>
+            </template>
+            <Column field="product_name" header="Producto"></Column>
+            <Column header="Días Riesgo">
                 <template #body="slotProps">
-                    <Tag :value="slotProps.data.analysis.dias_hasta_agotamiento + ' días'" 
+                    <Tag :value="getDaysLabel(slotProps.data.analysis.dias_hasta_agotamiento)" 
                          :severity="getSeverity(slotProps.data.analysis.dias_hasta_agotamiento)" />
                 </template>
             </Column>
@@ -72,6 +98,7 @@ const getSeverity = (days) => {
                     <Button 
                         icon="pi pi-cart-plus" 
                         @click="createOrder(slotProps.data.product_id)"
+                        :label="`Comprar ${getSuggestedQty(slotProps.data.analysis.cantidad_sugerida)} un`"
                         class="p-button-rounded p-button-success p-button-text" 
                         v-tooltip="'Crear Orden de Compra'"
                     />

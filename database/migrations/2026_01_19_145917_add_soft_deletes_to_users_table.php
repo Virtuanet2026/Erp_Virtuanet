@@ -8,12 +8,12 @@ return new class extends Migration
 {
     /**
      * Run the migrations.
+     * NOTA: deleted_at ya existe en la migración original de users (0001_01_01_000000)
+     * Esta migración se mantiene vacía para no generar conflicto.
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->softDeletes();
-        });
+        // No hacer nada - softDeletes ya existe desde la creación de users
     }
 
     /**
@@ -21,8 +21,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropSoftDeletes();
-        });
+        // No hacer nada - no agregamos nada en up()
     }
 };

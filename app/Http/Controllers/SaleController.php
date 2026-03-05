@@ -20,23 +20,15 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Controlador para la gestión del ciclo de vida de las ventas.
- * Se encarga del listado, creación, validación de stock, registro de movimientos 
- * de inventario y anulación lógica de comprobantes.
+ * Controlador para la gestión de ventas.
  */
 class SaleController extends Controller
 {
-    /**
-     * Muestra el listado de ventas con filtros avanzados y KPIs.
-     * @param  \Illuminate\Http\Request  $request Filtros: search, status, dates, etc.
-     * @return \Inertia\Response Renderiza la vista Sales/Index con estadísticas.
-     */
     public function index(Request $request)
     {
         $query = Sale::with(['customer', 'user'])
             ->where('company_id', auth()->user()->company_id);
 
-        // Aplicar filtros de búsqueda y estado
         if ($request->filled('search')) {
             $query->where(function($q) use ($request) {
                 $q->where('sale_number', 'like', '%' . $request->search . '%')
@@ -70,7 +62,6 @@ class SaleController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        // KPIs
         $stats = [
             'total_sales' => Sale::where('company_id', auth()->user()->company_id)
                 ->where('status', 'confirmed')
@@ -160,7 +151,7 @@ class SaleController extends Controller
             $lastSale = Sale::withTrashed() 
                 ->where('company_id', auth()->user()->company_id)
                 ->where('serie', $serie)
-                ->orderBy(\Illuminate\Support\Facades\DB::raw('correlative::INTEGER'), 'DESC')
+                ->orderBy(\Illuminate\Support\Facades\DB::raw('CAST(correlative AS UNSIGNED)'), 'DESC')
                 ->first();
 
             $correlative = $lastSale ? $lastSale->correlative + 1 : 1;
@@ -418,10 +409,9 @@ class SaleController extends Controller
         $products = Product::where('company_id', auth()->user()->company_id)
             ->where('is_active', true)
             ->where(function($q) use ($search) {
-                // Cambiamos 'like' por 'ilike' para que PostgreSQL encuentre todo
-                $q->where('name', 'ilike', '%' . $search . '%')
-                ->orWhere('sku', 'ilike', '%' . $search . '%')
-                ->orWhere('barcode', 'ilike', '%' . $search . '%');
+                $q->where('name', 'like', '%' . $search . '%')
+                ->orWhere('sku', 'like', '%' . $search . '%')
+                ->orWhere('barcode', 'like', '%' . $search . '%');
             })
             ->with('stock')
             ->limit(10)
@@ -433,7 +423,7 @@ class SaleController extends Controller
                     'sku' => $product->sku,
                     'sale_price' => $product->sale_price,
                     // Calculamos el stock actual para que el frontend lo sepa
-                    'stock' => $product->stock->sum('quantity') ?? 0,
+                    'stock' => max(0, $product->stock->sum('quantity') ?? 0),
                 ];
             });
 
