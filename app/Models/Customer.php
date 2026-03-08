@@ -41,6 +41,9 @@ class Customer extends Model
         'credit_limit',
         'current_balance',
         'is_active',
+        'payment_risk_score',
+        'payment_risk_category',
+        'risk_analyzed_at',
     ];
     
     /** @var array Definición de conversión de tipos de atributos. */
@@ -48,6 +51,8 @@ class Customer extends Model
         'credit_limit' => 'decimal:2',
         'current_balance' => 'decimal:2',
         'is_active' => 'boolean',
+        'payment_risk_score' => 'integer',
+        'risk_analyzed_at' => 'datetime',
     ];
     
     /**
@@ -84,5 +89,13 @@ class Customer extends Model
     public function availableCredit(): float
     {
         return $this->credit_limit - $this->current_balance;
+    }
+
+    /**
+     * Obtiene todas las ventas del cliente.
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
     }
 }

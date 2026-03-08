@@ -13,6 +13,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\PaymentPredictionController;
 use App\Http\Controllers\ReceptionController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\AccountPayableController;
@@ -140,6 +141,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/ai/chat', [AIAssistantController::class, 'chat'])
         ->middleware('throttle:20,1')
         ->name('ai.chat');
+
+    // IA-010: Score de riesgo de pago por cliente
+    Route::post('/customers/{customer}/analyze-risk', [PaymentPredictionController::class, 'analyzeCustomer'])
+        ->name('customers.analyze-risk');
+    Route::get('/payment-risk/pending-invoices', [PaymentPredictionController::class, 'pendingInvoicesRisk'])
+        ->name('payment-risk.pending');
 });
 
 require __DIR__.'/auth.php';
