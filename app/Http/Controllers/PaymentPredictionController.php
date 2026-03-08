@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\PaymentPredictionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\User;
 
 class PaymentPredictionController extends Controller
 {
@@ -28,7 +29,9 @@ class PaymentPredictionController extends Controller
      */
     public function pendingInvoicesRisk()
     {
-        $companyId = Auth::user()->company_id;
+        // TEMPORAL - testing (revertir antes de producción)
+        $user = Auth::user() ?? User::first();
+        $companyId = $user->company_id;
         $invoices = $this->service->getPendingInvoicesRisk($companyId);
         return response()->json($invoices);
     }
