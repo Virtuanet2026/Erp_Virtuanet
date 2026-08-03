@@ -2,33 +2,36 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Sale;
-use App\Models\SaleItem;
-use App\Models\Payment;
+use App\Models\ActivityLog;
 use App\Models\Customer;
+use App\Models\DailyCashClosure;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\User;
 use App\Notifications\NewSaleNotification;
+use App\Notifications\NewDeliveryNotification;
 use App\Notifications\PaymentPendingNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
-use App\Models\ActivityLog; 
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Controlador para la gestión del ciclo de vida de las ventas.
- * Se encarga del listado, creación, validación de stock, registro de movimientos 
+ * Se encarga del listado, creación, validación de stock, registro de movimientos
  * de inventario y anulación lógica de comprobantes.
  */
 class SaleController extends Controller
 {
     /**
      * Muestra el listado de ventas con filtros avanzados y KPIs.
-     * @param  \Illuminate\Http\Request  $request Filtros: search, status, dates, etc.
+     *
+     * @param  \Illuminate\Http\Request  $request  Filtros: search, status, dates, etc.
      * @return \Inertia\Response Renderiza la vista Sales/Index con estadísticas.
      */
     public function index(Request $request)
@@ -38,11 +41,11 @@ class SaleController extends Controller
 
         // Aplicar filtros de búsqueda y estado
         if ($request->filled('search')) {
-            $query->where(function($q) use ($request) {
-                $q->where('sale_number', 'like', '%' . $request->search . '%')
-                  ->orWhereHas('customer', function($q) use ($request) {
-                      $q->where('name', 'like', '%' . $request->search . '%');
-                  });
+            $query->where(function ($q) use ($request) {
+                $q->where('sale_number', 'like', '%'.$request->search.'%')
+                    ->orWhereHas('customer', function ($q) use ($request) {
+                        $q->where('name', 'like', '%'.$request->search.'%');
+                    });
             });
         }
 
@@ -93,12 +96,15 @@ class SaleController extends Controller
             'filters' => $request->only(['search', 'document_type', 'payment_status', 'status', 'date_from', 'date_to']),
         ]);
     }
+
     /**
      * Procesa y almacena una nueva venta, descontando stock en múltiples capas.
-     * Realiza validación de disponibilidad física, registra movimientos de inventario 
+     * Realiza validación de disponibilidad física, registra movimientos de inventario
      * y genera el correlativo correspondiente según el tipo de documento.
-     * @param  \Illuminate\Http\Request  $request Datos validados de la venta e ítems.
+     *
+     * @param  \Illuminate\Http\Request  $request  Datos validados de la venta e ítems.
      * @return \Illuminate\Http\RedirectResponse Redirección a la vista de la venta.
+     *
      * @throws \Exception Si el stock es insuficiente o falla la integridad de datos.
      */
     public function create()
@@ -106,28 +112,31 @@ class SaleController extends Controller
         return Inertia::render('Sales/Create', [
             // Usamos el modelo Customer
             'customers' => \App\Models\Customer::where('company_id', auth()->user()->company_id)->get(),
-        
+
             // Usamos el modelo Product y enviamos la variable 'products' que faltaba
             'products' => \App\Models\Product::where('company_id', auth()->user()->company_id)
                 ->where('track_stock', true)
                 ->get(),
-            
+
             // Asegúrate de que estas variables tengan datos reales o arreglos simples
             'documentTypes' => [
                 ['label' => 'Boleta', 'value' => 'boleta'],
-                ['label' => 'Factura', 'value' => 'factura']
+                ['label' => 'Factura', 'value' => 'factura'],
+                ['label' => 'Orden de Compra', 'value' => 'nota_venta'],
             ],
             'paymentMethods' => [
                 ['label' => 'Efectivo', 'value' => 'cash'],
-                ['label' => 'Transferencia', 'value' => 'transfer']
-            ]
+                ['label' => 'Transferencia', 'value' => 'transfer'],
+            ],
         ]);
     }
+
     /**
      * Registra un pago adicional para una venta existente.
      * Actualiza el saldo (balance) y el estado de pago (payment_status) de la venta.
-     * @param  \Illuminate\Http\Request  $request Monto, fecha y método de pago.
-     * @param  \App\Models\Sale  $sale Instancia de la venta a pagar.
+     *
+     * @param  \Illuminate\Http\Request  $request  Monto, fecha y método de pago.
+     * @param  \App\Models\Sale  $sale  Instancia de la venta a pagar.
      * @return \Illuminate\Http\RedirectResponse
      */
     public function store(Request $request)
@@ -142,29 +151,47 @@ class SaleController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'items.*.discount_amount' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
             'tax_rate' => 'required|numeric|min:0|max:100',
             'notes' => 'nullable|string',
             'payment_method' => 'nullable|in:efectivo,tarjeta,transferencia,cheque,otro',
             'payment_amount' => 'nullable|numeric|min:0',
             'payment_reference' => 'nullable|string',
+            'requires_delivery' => 'required|boolean',
+            'delivery_address' => 'nullable|required_if:requires_delivery,true|string|max:500',
+            'delivery_latitude' => 'nullable|required_if:requires_delivery,true|numeric|between:-90,90',
+            'delivery_longitude' => 'nullable|required_if:requires_delivery,true|numeric|between:-180,180',
+            'delivery_time' => 'nullable|date_format:H:i',
         ]);
+
+        $saleDateIsClosed = DailyCashClosure::query()
+            ->where('company_id', auth()->user()->company_id)
+            ->where('user_id', auth()->id())
+            ->whereDate('closure_date', $validated['sale_date'])
+            ->exists();
+
+        if ($saleDateIsClosed) {
+            return back()
+                ->withInput()
+                ->with('error', 'La caja de esa fecha ya fue cerrada. No se pueden registrar nuevas ventas.');
+        }
 
         try {
             DB::beginTransaction();
 
-            /// Obtener el siguiente número de venta
+            // / Obtener el siguiente número de venta
             $serie = $validated['document_type'] === 'factura' ? 'F001' : 'B001';
 
             // AGREGAMOS withTrashed() para que considere las ventas anuladas en el conteo
-            $lastSale = Sale::withTrashed() 
+            $lastSale = Sale::withTrashed()
                 ->where('company_id', auth()->user()->company_id)
                 ->where('serie', $serie)
-                ->orderBy(\Illuminate\Support\Facades\DB::raw('correlative::INTEGER'), 'DESC')
+                ->orderByDesc('id')
                 ->first();
 
             $correlative = $lastSale ? $lastSale->correlative + 1 : 1;
-            $saleNumber = $serie . '-' . str_pad($correlative, 8, '0', STR_PAD_LEFT);
+            $saleNumber = $serie.'-'.str_pad($correlative, 8, '0', STR_PAD_LEFT);
 
             // Calcular los totales de la venta
             $subtotal = 0;
@@ -174,7 +201,7 @@ class SaleController extends Controller
                 // 1. Buscamos el producto y validamos stock (Lo que ya tenías)
                 $product = Product::find($item['product_id']);
                 $stockActual = ProductStock::where('product_id', $item['product_id'])->sum('quantity');
-    
+
                 $cantidadPedida = floatval($item['quantity']);
                 $stockActual = floatval($stockActual);
 
@@ -187,28 +214,22 @@ class SaleController extends Controller
                 // 2. Cálculos de precios (Lo que ya tenías)
                 $quantity = $item['quantity'];
                 $unitPrice = $item['unit_price'];
-                $discountPercentage = $item['discount_percentage'] ?? 0;
-                $discountAmount = $unitPrice * $quantity * ($discountPercentage / 100);
-                $itemSubtotal = ($unitPrice * $quantity) - $discountAmount;
+                $grossAmount = $unitPrice * $quantity;
+                $discountAmount = array_key_exists('discount_amount', $item)
+                    ? (float) $item['discount_amount']
+                    : $grossAmount * (($item['discount_percentage'] ?? 0) / 100);
+
+                if ($discountAmount > $grossAmount) {
+                    throw new \Exception("El descuento de {$product->name} no puede superar el valor de la línea.");
+                }
+
+                $discountPercentage = $grossAmount > 0
+                    ? ($discountAmount / $grossAmount) * 100
+                    : 0;
+                $itemSubtotal = $grossAmount - $discountAmount;
 
                 $subtotal += $itemSubtotal;
 
-                // --- EL CORAZÓN DE LA SOLUCIÓN (Lo que faltaba) ---
-    
-                // A. Restamos del total general en la tabla 'products'
-                $product->decrement('total_stock', $quantity);
-
-                // B. Restamos de la bodega específica (Asegúrate de tener warehouse_id en el request)
-                $warehouseId = $validated['warehouse_id'] ?? 1; // Usamos 1 por defecto si no viene
-                $warehouseStock = ProductStock::where('product_id', $product->id)
-                    ->where('warehouse_id', $warehouseId)
-                    ->first();
-
-                if ($warehouseStock) {
-                    $warehouseStock->decrement('quantity', $quantity);
-                    \Log::info("Stock restado en bodega {$warehouseId} para {$product->name}: -{$quantity}");
-                }
-                // --------------------------------------------------   
                 $itemsData[] = [
                     'product_id' => $product->id,
                     'product_name' => $product->name,
@@ -246,7 +267,7 @@ class SaleController extends Controller
                 'serie' => $serie,
                 'correlative' => $correlative,
                 'sale_date' => $validated['sale_date'],
-                'due_date' => $validated['due_date'],
+                'due_date' => $validated['due_date'] ?? null,
                 'payment_status' => 'pending',
                 'subtotal' => $subtotal,
                 'discount_amount' => $generalDiscount,
@@ -255,7 +276,13 @@ class SaleController extends Controller
                 'total' => $total,
                 'paid_amount' => 0,
                 'balance' => $total,
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
+                'requires_delivery' => $validated['requires_delivery'],
+                'delivery_address' => $validated['requires_delivery'] ? $validated['delivery_address'] : null,
+                'delivery_latitude' => $validated['requires_delivery'] ? $validated['delivery_latitude'] : null,
+                'delivery_longitude' => $validated['requires_delivery'] ? $validated['delivery_longitude'] : null,
+                'delivery_time' => $validated['requires_delivery'] ? ($validated['delivery_time'] ?? null) : null,
+                'delivery_status' => $validated['requires_delivery'] ? 'pending' : null,
                 'status' => 'confirmed',
             ]);
 
@@ -269,93 +296,139 @@ class SaleController extends Controller
                 $productStock = ProductStock::where('product_id', $itemData['product_id'])->first();
 
                 if ($productStock) {
+                    $product = Product::findOrFail($itemData['product_id']);
+
                     // 1. Guardamos el stock que había ANTES de la venta
                     $stockAnterior = $productStock->quantity;
-    
-                    // 2. Realizamos el descuento físico
+
+                    // 2. Descontamos una sola vez la existencia física. El stock total
+                    // se calcula desde los registros de bodega.
                     $productStock->decrement('quantity', $itemData['quantity']);
-    
+
                     // 3. Calculamos el stock que queda DESPUÉS
                     $stockNuevo = $productStock->quantity;
 
                     // 4. Registramos el movimiento con TODOS los campos obligatorios
                     \App\Models\InventoryMovement::create([
-                    'company_id' => auth()->user()->company_id,
-                    'product_id' => $itemData['product_id'],
-                    'warehouse_id' => $productStock->warehouse_id,
-                    'type' => 'salida',
-                    'quantity' => $itemData['quantity'],
-                    'previous_stock' => $stockAnterior, // ¡Campo vital!
-                    'new_stock' => $stockNuevo,      // ¡Campo vital!
-                    'reference' => 'Venta ' . $sale->sale_number,
-                    'user_id' => auth()->id(),
+                        'company_id' => auth()->user()->company_id,
+                        'product_id' => $itemData['product_id'],
+                        'warehouse_id' => $productStock->warehouse_id,
+                        'type' => 'salida',
+                        'quantity' => $itemData['quantity'],
+                        'previous_stock' => $stockAnterior, // ¡Campo vital!
+                        'new_stock' => $stockNuevo,      // ¡Campo vital!
+                        'reference' => 'Venta '.$sale->sale_number,
+                        'user_id' => auth()->id(),
                     ]);
                 }
-        }
+            }
 
             // Registrar el pago inicial si fue proporcionado
             if ($request->filled('payment_amount') && $validated['payment_amount'] > 0) {
                 $this->registerPayment($sale, $validated);
             }
 
-            // Enviar notificación de nueva venta
-            $usersToNotify = User::permission('sales.view')
-                ->where('company_id', $sale->company_id)
-                ->get();
-                
-            Notification::send($usersToNotify, new NewSaleNotification($sale));
-
-            // Si hay saldo pendiente, notificar también
-            if ($sale->balance > 0) {
-                $accountants = User::role(['Contador', 'Gerente'])
-                    ->where('company_id', $sale->company_id)
-                    ->get();
-                    
-                if ($accountants->count() > 0) {
-                    Notification::send($accountants, new PaymentPendingNotification($sale));
-                }
-            }
-
             DB::commit();
+
+            // Las notificaciones son secundarias: nunca deben impedir que una venta
+            // correctamente registrada quede confirmada.
+            try {
+                if ($sale->requires_delivery) {
+                    $couriers = User::role('Repartidor')
+                        ->where('company_id', $sale->company_id)
+                        ->where('is_active', true)
+                        ->get();
+
+                    Notification::send($couriers, new NewDeliveryNotification(
+                        $sale->loadMissing('customer')
+                    ));
+                }
+
+                $permissionExists = \Spatie\Permission\Models\Permission::query()
+                    ->where('name', 'sales.view')
+                    ->where('guard_name', 'web')
+                    ->exists();
+
+                if ($permissionExists) {
+                    $usersToNotify = User::permission('sales.view')
+                        ->where('company_id', $sale->company_id)
+                        ->get();
+
+                    Notification::send($usersToNotify, new NewSaleNotification($sale));
+                }
+
+                // Si hay saldo pendiente, notificar también
+                if ($sale->balance > 0) {
+                    $accountants = User::role(['Contador', 'Gerente'])
+                        ->where('company_id', $sale->company_id)
+                        ->get();
+
+                    if ($accountants->count() > 0) {
+                        Notification::send($accountants, new PaymentPendingNotification($sale));
+                    }
+                }
+
+            } catch (\Throwable $notificationError) {
+                Log::warning('La venta fue creada, pero no se pudieron enviar sus notificaciones.', [
+                    'sale_id' => $sale->id,
+                    'error' => $notificationError->getMessage(),
+                ]);
+            }
 
             return redirect()->route('sales.show', $sale->id)
                 ->with('success', 'Venta creada exitosamente');
 
         } catch (\Exception $e) {
-            DB::rollBack();
-    
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
             // Usamos redirect()->back() asegurando que la sesión guarde el error
             // Añadimos 'withErrors' para que Inertia sepa que la petición NO fue exitosa
             return redirect()->back()
                 ->withInput()
                 ->with('error', $e->getMessage());
         }
-        
+
     }
+
     /**
      * Muestra el detalle completo de una venta específica.
-     * @param  \App\Models\Sale  $sale Instancia de la venta inyectada por Route Model Binding.
+     *
+     * @param  \App\Models\Sale  $sale  Instancia de la venta inyectada por Route Model Binding.
      * @return \Inertia\Response Renderiza la vista Sales/Show con relaciones cargadas.
      */
     public function show(Sale $sale)
     {
-            $sale->load(['customer', 'user', 'items.product', 'payments.user']);
+        $sale->load(['customer', 'user', 'items.product', 'payments.user']);
 
-            return Inertia::render('Sales/Show', [
+        return Inertia::render('Sales/Show', [
             'sale' => $sale,
-            ]);
+        ]);
     }
-   /**
+
+    /**
      * Registra un pago adicional para una venta existente.
-     * @param  \Illuminate\Http\Request  $request Datos del pago (monto, fecha, método).
-     * @param  \App\Models\Sale  $sale Instancia de la venta a la cual se le abona.
+     *
+     * @param  \Illuminate\Http\Request  $request  Datos del pago (monto, fecha, método).
+     * @param  \App\Models\Sale  $sale  Instancia de la venta a la cual se le abona.
      * @return \Illuminate\Http\RedirectResponse Retorno con mensaje de éxito o error.
      */
     public function addPayment(Request $request, Sale $sale)
     {
+        $saleIsClosed = DailyCashClosure::query()
+            ->where('company_id', $sale->company_id)
+            ->where('user_id', $sale->user_id)
+            ->whereDate('closure_date', $sale->sale_date)
+            ->exists();
+
+        if ($saleIsClosed) {
+            return back()->with('error', 'La venta pertenece a una caja cerrada y ya no admite modificaciones.');
+        }
+
         $validated = $request->validate([
             'payment_method' => 'required|in:efectivo,tarjeta,transferencia,cheque,otro',
-            'amount' => 'required|numeric|min:0.01|max:' . $sale->balance,
+            'amount' => 'required|numeric|min:0.01|max:'.$sale->balance,
             'payment_date' => 'required|date',
             'reference' => 'nullable|string',
             'notes' => 'nullable|string',
@@ -368,8 +441,8 @@ class SaleController extends Controller
             $lastPayment = Payment::where('company_id', auth()->user()->company_id)
                 ->orderBy('id', 'desc')
                 ->first();
-            
-            $paymentNumber = 'PAY-' . str_pad(($lastPayment ? $lastPayment->id + 1 : 1), 8, '0', STR_PAD_LEFT);
+
+            $paymentNumber = 'PAY-'.str_pad(($lastPayment ? $lastPayment->id + 1 : 1), 8, '0', STR_PAD_LEFT);
 
             // Crear pago
             $payment = Payment::create([
@@ -403,12 +476,15 @@ class SaleController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Error al registrar el pago: ' . $e->getMessage());
+
+            return back()->with('error', 'Error al registrar el pago: '.$e->getMessage());
         }
     }
+
     /**
      * Realiza una búsqueda filtrada de productos activos para el módulo de ventas.
-     * @param  \Illuminate\Http\Request  $request Query de búsqueda (nombre, SKU o código de barras).
+     *
+     * @param  \Illuminate\Http\Request  $request  Query de búsqueda (nombre, SKU o código de barras).
      * @return \Illuminate\Http\JsonResponse Lista de productos con sus precios y stock actual sumado.
      */
     public function searchProducts(Request $request)
@@ -417,21 +493,23 @@ class SaleController extends Controller
 
         $products = Product::where('company_id', auth()->user()->company_id)
             ->where('is_active', true)
-            ->where(function($q) use ($search) {
+            ->where(function ($q) use ($search) {
                 // Cambiamos 'like' por 'ilike' para que PostgreSQL encuentre todo
-                $q->where('name', 'ilike', '%' . $search . '%')
-                ->orWhere('sku', 'ilike', '%' . $search . '%')
-                ->orWhere('barcode', 'ilike', '%' . $search . '%');
+                $q->where('name', 'ilike', '%'.$search.'%')
+                    ->orWhere('sku', 'ilike', '%'.$search.'%')
+                    ->orWhere('barcode', 'ilike', '%'.$search.'%');
             })
             ->with('stock')
             ->limit(10)
             ->get()
-            ->map(function($product) {
+            ->map(function ($product) {
                 return [
                     'id' => $product->id,
                     'name' => $product->name,
                     'sku' => $product->sku,
                     'sale_price' => $product->sale_price,
+                    'unit' => $product->unit,
+                    'main_image_url' => $product->main_image_url,
                     // Calculamos el stock actual para que el frontend lo sepa
                     'stock' => $product->stock->sum('quantity') ?? 0,
                 ];
@@ -439,10 +517,12 @@ class SaleController extends Controller
 
         return response()->json($products);
     }
+
     /**
      * Método interno para registrar un pago y actualizar el balance de la venta.
-     * @param  \App\Models\Sale  $sale Instancia de la venta vinculada.
-     * @param  array  $paymentData Datos procesados del pago.
+     *
+     * @param  \App\Models\Sale  $sale  Instancia de la venta vinculada.
+     * @param  array  $paymentData  Datos procesados del pago.
      * @return \App\Models\Payment Instancia del pago creado.
      */
     private function registerPayment($sale, $paymentData)
@@ -450,8 +530,8 @@ class SaleController extends Controller
         $lastPayment = Payment::where('company_id', auth()->user()->company_id)
             ->orderBy('id', 'desc')
             ->first();
-        
-        $paymentNumber = 'PAY-' . str_pad(($lastPayment ? $lastPayment->id + 1 : 1), 8, '0', STR_PAD_LEFT);
+
+        $paymentNumber = 'PAY-'.str_pad(($lastPayment ? $lastPayment->id + 1 : 1), 8, '0', STR_PAD_LEFT);
 
         $payment = Payment::create([
             'company_id' => auth()->user()->company_id,
@@ -478,13 +558,16 @@ class SaleController extends Controller
 
         return $payment;
     }
+
     /**
      * Realiza la anulación lógica de una venta (Soft Delete).
-     * Restaura el stock en las tablas 'products' y 'product_stocks', registra 
+     * Restaura el stock en las tablas 'products' y 'product_stocks', registra
      * el movimiento en el log de actividad y marca la venta como eliminada.
-     * @param  \App\Models\Sale  $sale Instancia de la venta a anular.
-     * @param  \Illuminate\Http\Request  $request Datos para el log (IP, User Agent).
+     *
+     * @param  \App\Models\Sale  $sale  Instancia de la venta a anular.
+     * @param  \Illuminate\Http\Request  $request  Datos para el log (IP, User Agent).
      * @return \Illuminate\Http\RedirectResponse
+     *
      * @throws \Exception Si ocurre un error en la restauración de stock.
      */
     public function destroy(Sale $sale, Request $request)
@@ -509,14 +592,12 @@ class SaleController extends Controller
             // Asumiendo que tienes una relación 'details' o 'items' en tu modelo Sale
             // Usamos 'items' porque así se llama en tu modelo Sale.php
             // Dentro del foreach en SaleController@destroy
-            foreach ($sale->items as $item) { 
+            foreach ($sale->items as $item) {
                 $product = $item->product;
 
                 if ($product) {
-                    // 1. Actualizamos la tabla 'products' (lo que ya tenías)
-                    $product->increment('total_stock', $item->quantity);
-
-                    // 2. NUEVO: Actualizamos la tabla de 'bodegas' (stocks)
+                    // Restauramos la existencia en la bodega. El total se obtiene
+                    // sumando estos registros, evitando mantener dos saldos distintos.
                     // Buscamos el registro de stock para este producto y la bodega de la venta
                     $warehouseStock = $product->stocks()->where('warehouse_id', $sale->warehouse_id ?? 1)->first();
 
@@ -539,10 +620,10 @@ class SaleController extends Controller
             // Si algo falla, el stock no se toca y el log no se crea
             DB::rollBack();
 
-            Log::error("Error crítico al anular venta ID {$sale->id}: " . $e->getMessage());
+            Log::error("Error crítico al anular venta ID {$sale->id}: ".$e->getMessage());
 
             return redirect()->route('sales.index')
-                ->with('error', 'No se pudo anular la venta. Error técnico: ' . $e->getMessage());
+                ->with('error', 'No se pudo anular la venta. Error técnico: '.$e->getMessage());
         }
     }
 }

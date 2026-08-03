@@ -13,12 +13,35 @@ import Dropdown from 'primevue/dropdown';
 import Calendar from 'primevue/calendar';
 import Textarea from 'primevue/textarea';
 import InputText from 'primevue/inputtext';
+import PrintPreviewModal from '@/Components/PrintPreviewModal.vue';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
 
 const props = defineProps({
     sale: Object,
 });
 
 const showPaymentDialog = ref(false);
+
+// Vista previa de impresión (PDF / ticket térmico)
+const printPreview = ref({ visible: false, mode: 'pdf', url: null, title: '' });
+
+const openPdfPreview = () => {
+    printPreview.value = {
+        visible: true,
+        mode: 'pdf',
+        url: route('sales.pdf', props.sale.id),
+        title: 'Comprobante en PDF',
+    };
+};
+
+const openTicketPreview = () => {
+    printPreview.value = {
+        visible: true,
+        mode: 'ticket',
+        url: route('sales.ticket', props.sale.id),
+        title: 'Ticket térmico',
+    };
+};
 
 const paymentForm = useForm({
     payment_method: 'efectivo',
@@ -59,15 +82,46 @@ const formatCurrency = (value) => {
     }).format(value || 0);
 };
 
+const unitDetails = {
+    unidad: { abbreviation: 'un.', fractional: false },
+    kg: { abbreviation: 'kg', fractional: true },
+    litro: { abbreviation: 'L', fractional: true },
+    metro: { abbreviation: 'm', fractional: true },
+    caja: { abbreviation: 'cajas', fractional: false },
+    paquete: { abbreviation: 'paq.', fractional: false },
+};
+
+const formatQuantity = (value, unit = 'unidad') => {
+    const details = unitDetails[unit] ?? { abbreviation: unit, fractional: true };
+    const formattedValue = new Intl.NumberFormat('es-CL', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: details.fractional ? 2 : 0,
+    }).format(Number(value) || 0);
+
+    return `${formattedValue} ${details.abbreviation}`;
+};
+
 const formatDate = (value) => {
     return new Date(value).toLocaleDateString('es-PE');
+};
+
+const formatTime = (value) => value ? `${String(value).slice(0, 5)} hrs` : 'Sin horario específico';
+
+const deliveryMapUrl = (sale) => {
+    if (sale.delivery_latitude === null || sale.delivery_longitude === null) {
+        return null;
+    }
+
+    const lat = Number(sale.delivery_latitude);
+    const lng = Number(sale.delivery_longitude);
+    return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
 };
 
 const getDocumentTypeName = (type) => {
     const types = {
         factura: 'Factura',
         boleta: 'Boleta de Venta',
-        nota_venta: 'Nota de Venta',
+        nota_venta: 'Orden de Compra',
     };
     return types[type] || type;
 };
@@ -131,10 +185,18 @@ const getPaymentMethodName = (method) => {
                             @click="openPaymentDialog"
                         />
                         <Button
-                            label="Imprimir"
+                            label="PDF"
+                            icon="pi pi-file-pdf"
+                            severity="secondary"
+                            outlined
+                            @click="openPdfPreview"
+                        />
+                        <Button
+                            label="Ticket"
                             icon="pi pi-print"
                             severity="secondary"
                             outlined
+                            @click="openTicketPreview"
                         />
                         <Button
                             label="Volver"
@@ -169,6 +231,28 @@ const getPaymentMethodName = (method) => {
                                 <div v-if="sale.customer.phone">
                                     <p class="text-sm text-gray-600">Teléfono</p>
                                     <p>{{ sale.customer.phone }}</p>
+                                </div>
+                                <div class="pt-3 mt-3 border-t border-gray-200">
+                                    <p class="text-sm text-gray-600">Entrega</p>
+                                    <p class="font-semibold">
+                                        {{ sale.requires_delivery ? 'Despacho a domicilio' : 'Retiro en local' }}
+                                    </p>
+                                    <p v-if="sale.requires_delivery" class="mt-1 text-sm">
+                                        {{ sale.delivery_address }}
+                                    </p>
+                                    <p v-if="sale.requires_delivery" class="mt-1 text-sm">
+                                        Horario: {{ formatTime(sale.delivery_time) }}
+                                    </p>
+                                    <a
+                                        v-if="sale.requires_delivery && deliveryMapUrl(sale)"
+                                        :href="deliveryMapUrl(sale)"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-emerald-600 hover:text-emerald-700"
+                                    >
+                                        <i class="pi pi-map-marker"></i>
+                                        Ver ubicación en el mapa
+                                    </a>
                                 </div>
                             </div>
                         </template>
@@ -241,11 +325,19 @@ const getPaymentMethodName = (method) => {
                     </template>
                     <template #content>
                         <DataTable :value="sale.items" responsiveLayout="scroll">
-                            <Column field="product_name" header="Producto" />
-                            <Column field="product_sku" header="SKU" />
+                            <Column field="product_name" header="Producto">
+                                <template #body="{ data }">
+                                    <ProductIdentity
+                                        :image-url="data.product?.main_image_url"
+                                        :name="data.product_name"
+                                        :sku="data.product_sku"
+                                        size="sm"
+                                    />
+                                </template>
+                            </Column>
                             <Column field="quantity" header="Cantidad">
                                 <template #body="slotProps">
-                                    {{ slotProps.data.quantity }}
+                                    {{ formatQuantity(slotProps.data.quantity, slotProps.data.product?.unit) }}
                                 </template>
                             </Column>
                             <Column field="unit_price" header="Precio Unit.">
@@ -253,9 +345,11 @@ const getPaymentMethodName = (method) => {
                                     {{ formatCurrency(slotProps.data.unit_price) }}
                                 </template>
                             </Column>
-                            <Column field="discount_percentage" header="Desc.">
+                            <Column field="discount_amount" header="Descuento">
                                 <template #body="slotProps">
-                                    {{ slotProps.data.discount_percentage }}%
+                                    <span :class="slotProps.data.discount_amount > 0 ? 'text-red-600' : 'text-gray-400'">
+                                        {{ slotProps.data.discount_amount > 0 ? `-${formatCurrency(slotProps.data.discount_amount)}` : '—' }}
+                                    </span>
                                 </template>
                             </Column>
                             <Column field="subtotal" header="Subtotal">
@@ -415,5 +509,12 @@ const getPaymentMethodName = (method) => {
                 </div>
             </form>
         </Dialog>
+        <!-- Vista previa de impresión -->
+        <PrintPreviewModal
+            v-model:visible="printPreview.visible"
+            :mode="printPreview.mode"
+            :url="printPreview.url"
+            :title="printPreview.title"
+        />
     </AuthenticatedLayout>
 </template>

@@ -42,6 +42,7 @@ const form = useForm({
     default_currency: props.settings?.default_currency || 'PEN',
     exchange_rate: props.settings?.exchange_rate || 1.0,
     payment_methods: props.settings?.payment_methods || ['efectivo', 'transferencia'],
+    cashier_commission_rate: Number(props.settings?.cashier_commission_rate ?? 1),
     low_stock_alert: props.settings?.low_stock_alert ?? true,
     low_stock_threshold: props.settings?.low_stock_threshold || 10,
     allow_negative_stock: props.settings?.allow_negative_stock || false,
@@ -261,6 +262,28 @@ const createBackup = () => {
                                         optionLabel="label" 
                                         optionValue="value"
                                         placeholder="Seleccionar métodos"
+                                        class="w-full"
+                                    />
+                                </FormField>
+                            </SettingSection>
+
+                            <SettingSection
+                                title="Comisión de Caja"
+                                description="Porcentaje calculado sobre el dinero efectivamente cobrado en el cierre diario"
+                                icon="pi-percentage"
+                                icon-color="text-emerald-500"
+                            >
+                                <FormField
+                                    label="Comisión para cajeras/os (%)"
+                                    description="Este porcentaje queda fijado por la empresa y no puede ser modificado durante el cierre"
+                                >
+                                    <InputNumber
+                                        v-model="form.cashier_commission_rate"
+                                        suffix="%"
+                                        :min="0"
+                                        :max="100"
+                                        :minFractionDigits="2"
+                                        :maxFractionDigits="2"
                                         class="w-full"
                                     />
                                 </FormField>

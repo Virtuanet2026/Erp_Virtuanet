@@ -10,6 +10,7 @@ import Dropdown from 'primevue/dropdown';
 import Card from 'primevue/card';
 import Tag from 'primevue/tag';
 import SkeletonLoader from '@/Components/SkeletonLoader.vue';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
 
 // Estado de carga local
 const isLoading = ref(false);
@@ -29,7 +30,9 @@ const type = ref(props.filters?.type || '');
 const typeOptions = [
     { label: 'Todos', value: '' },
     { label: 'Entrada', value: 'entrada' },
+    { label: 'Compra', value: 'compra' },
     { label: 'Salida', value: 'salida' },
+    { label: 'Venta', value: 'venta' },
     { label: 'Ajuste', value: 'ajuste' },
     { label: 'Transferencia', value: 'transferencia' },
     { label: 'Devolución', value: 'devolucion' },
@@ -49,13 +52,29 @@ const filterMovements = () => {
 const getTypeSeverity = (type) => {
     const severities = {
         'entrada': 'success',
+        'compra': 'success',
         'salida': 'danger',
+        'venta': 'danger',
         'ajuste': 'warning',
         'transferencia': 'info',
         'devolucion': 'secondary',
         'merma': 'danger',
     };
     return severities[type] || 'secondary';
+};
+
+const movementQuantity = (movement) => {
+    const quantity = Number(movement.quantity || 0);
+
+    if (['entrada', 'compra'].includes(movement.type)) {
+        return Math.abs(quantity);
+    }
+
+    if (['salida', 'venta', 'merma'].includes(movement.type)) {
+        return -Math.abs(quantity);
+    }
+
+    return quantity;
 };
 
 const formatCurrency = (value) => {
@@ -172,12 +191,11 @@ const formatDate = (date) => {
 
                             <Column field="product.name" header="Producto" sortable>
                                 <template #body="slotProps">
-                                    <div>
-                                        <div class="font-semibold dark:text-white">{{ slotProps.data.product?.name }}</div>
-                                        <div class="text-sm text-gray-500 dark:text-gray-400">
-                                            SKU: {{ slotProps.data.product?.sku }}
-                                        </div>
-                                    </div>
+                                    <ProductIdentity
+                                        :image-url="slotProps.data.product?.main_image_url"
+                                        :name="slotProps.data.product?.name"
+                                        :sku="slotProps.data.product?.sku"
+                                    />
                                 </template>
                             </Column>
 
@@ -189,15 +207,15 @@ const formatDate = (date) => {
 
                             <Column field="quantity" header="Cantidad" sortable>
                                 <template #body="slotProps">
-                                    <span :class="slotProps.data.quantity > 0 ? 'text-green-600 font-semibold' : 'text-red-600 font-semibold'">
-                                        {{ slotProps.data.quantity > 0 ? '+' : '' }}{{ slotProps.data.quantity }}
+                                    <span :class="movementQuantity(slotProps.data) > 0 ? 'text-green-600 font-semibold' : 'text-red-600 font-semibold'">
+                                        {{ movementQuantity(slotProps.data) > 0 ? '+' : '' }}{{ movementQuantity(slotProps.data) }}
                                     </span>
                                 </template>
                             </Column>
 
-                            <Column field="unit_cost" header="Costo Unit." sortable>
+                            <Column field="cost" header="Costo Unit." sortable>
                                 <template #body="slotProps">
-                                    <span class="dark:text-gray-300">{{ formatCurrency(slotProps.data.unit_cost || 0) }}</span>
+                                    <span class="dark:text-gray-300">{{ formatCurrency(slotProps.data.cost || 0) }}</span>
                                 </template>
                             </Column>
 

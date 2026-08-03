@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { ref, onUnmounted } from 'vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Button from 'primevue/button';
@@ -15,8 +15,13 @@ import SkeletonLoader from '@/Components/SkeletonLoader.vue';
 // Estado de carga local
 const isLoading = ref(false);
 
-router.on('start', () => (isLoading.value = true));
-router.on('finish', () => (isLoading.value = false));
+const removeStartListener = router.on('start', () => (isLoading.value = true));
+const removeFinishListener = router.on('finish', () => (isLoading.value = false));
+
+onUnmounted(() => {
+    removeStartListener();
+    removeFinishListener();
+});
 
 const props = defineProps({
     sales: Object,
@@ -35,7 +40,7 @@ const documentTypes = [
     { label: 'Todos', value: '' },
     { label: 'Factura', value: 'factura' },
     { label: 'Boleta', value: 'boleta' },
-    { label: 'Nota de Venta', value: 'nota_venta' },
+    { label: 'Orden de Compra', value: 'nota_venta' },
 ];
 
 const paymentStatuses = [
@@ -147,17 +152,23 @@ const confirmDeleteSale = (sale) => {
     <Head title="Ventas" ></Head>
 
     <AuthenticatedLayout>
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                <div class="mb-6 flex justify-between items-center">
-                    <h2 class="text-3xl font-bold text-gray-800">Ventas</h2>
-                    <Link :href="route('sales.create')">
-                        <Button label="Nueva Venta" icon="pi pi-plus" ></Button>
-                    </Link>
+        <template #header>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="eyebrow">Operación comercial</p>
+                    <h1 class="page-title">Ventas</h1>
+                    <p class="page-description">Consulta documentos, pagos, saldos y ventas recientes.</p>
                 </div>
+                <Link :href="route('sales.create')">
+                    <Button label="Nueva Venta" icon="pi pi-plus"></Button>
+                </Link>
+            </div>
+        </template>
 
+        <div class="page-shell">
+            <div>
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                    <Card v-for="(stat, index) in [
+                    <Card class="surface-card-interactive" v-for="(stat, index) in [
                         { label: 'Total Ventas', val: formatCurrency(stats.total_sales), color: 'text-blue-600' },
                         { label: 'Por Cobrar', val: formatCurrency(stats.pending_amount), color: 'text-orange-600' },
                         { label: 'N° Ventas', val: stats.sales_count, color: 'text-green-600' },
@@ -165,7 +176,7 @@ const confirmDeleteSale = (sale) => {
                     ]" :key="index">
                         <template #content>
                             <div class="text-center">
-                                <div class="text-gray-500 text-sm mb-2">{{ stat.label }}</div>
+                                <div class="mb-2 text-sm text-slate-500 dark:text-slate-400">{{ stat.label }}</div>
                                 <div :class="['text-2xl font-bold', stat.color]">
                                     {{ stat.val }}
                                 </div>
@@ -174,11 +185,11 @@ const confirmDeleteSale = (sale) => {
                     </Card>
                 </div>
 
-                <Card class="mb-6">
+                <Card class="mb-6 overflow-hidden">
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
                             <div class="col-span-1 md:col-span-3 lg:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Buscar</label>
+                                <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">Buscar</label>
                                 <InputText
                                     v-model="search"
                                     placeholder="Número, cliente..."
@@ -188,7 +199,7 @@ const confirmDeleteSale = (sale) => {
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Tipo</label>
+                                <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">Tipo</label>
                                 <Dropdown
                                     v-model="documentType"
                                     :options="documentTypes"
@@ -200,7 +211,7 @@ const confirmDeleteSale = (sale) => {
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Pago</label>
+                                <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">Pago</label>
                                 <Dropdown
                                     v-model="paymentStatus"
                                     :options="paymentStatuses"
@@ -212,7 +223,7 @@ const confirmDeleteSale = (sale) => {
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                                <label class="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">Estado</label>
                                 <Dropdown
                                     v-model="status"
                                     :options="statuses"
@@ -231,7 +242,7 @@ const confirmDeleteSale = (sale) => {
                     </template>
                 </Card>
 
-                <Card>
+                <Card class="overflow-hidden">
                     <template #content>
                         <div v-if="isLoading" class="p-4">
                             <SkeletonLoader :rows="10" :columns="9" />

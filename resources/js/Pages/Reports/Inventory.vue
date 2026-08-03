@@ -7,6 +7,7 @@ import Button from 'primevue/button';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Dropdown from 'primevue/dropdown';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
 
 const props = defineProps({
     inventory: Array,
@@ -24,19 +25,27 @@ const applyFilters = () => {
 };
 
 const formatCurrency = (value) => {
-    return new Intl.NumberFormat('es-PE', {
+    return new Intl.NumberFormat('es-CL', {
         style: 'currency',
-        currency: 'PEN',
+        currency: 'CLP',
+        minimumFractionDigits: 0,
     }).format(value);
 };
 
 const formatNumber = (value) => {
-    return new Intl.NumberFormat('es-PE').format(value);
+    return new Intl.NumberFormat('es-CL').format(value);
 };
 
 const exportPDF = () => {
-    // No necesita parámetros de fecha usualmente
-    window.open('/reports/inventory/pdf', '_blank');
+    const params = new URLSearchParams();
+    if (warehouseId.value) params.set('warehouse_id', warehouseId.value);
+    window.open(`/reports/inventory/pdf?${params.toString()}`, '_blank');
+};
+
+const exportExcel = () => {
+    const params = new URLSearchParams();
+    if (warehouseId.value) params.set('warehouse_id', warehouseId.value);
+    window.location.href = `/reports/inventory/excel?${params.toString()}`;
 };
 
 </script>
@@ -51,7 +60,7 @@ const exportPDF = () => {
                     Inventario Valorizado
                 </h2>
                 <div class="flex gap-2">
-                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
+                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" @click="exportExcel" />
                     <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
@@ -130,7 +139,15 @@ const exportPDF = () => {
                                     </div>
                                 </template>
                             </Column>
-                            <Column header="Producto" field="name" sortable />
+                            <Column header="Producto" field="name" sortable>
+                                <template #body="{ data }">
+                                    <ProductIdentity
+                                        :image-url="data.main_image_url"
+                                        :name="data.name"
+                                        :sku="data.sku"
+                                    />
+                                </template>
+                            </Column>
                             <Column header="Categoría" field="category" sortable />
                             <Column header="Almacén" field="warehouse" sortable />
                             <Column header="Stock" field="quantity" sortable>

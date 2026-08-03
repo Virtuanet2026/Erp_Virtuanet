@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'nominatim' => [
+        'url' => env('NOMINATIM_URL', 'https://nominatim.openstreetmap.org'),
+        'user_agent' => env(
+            'NOMINATIM_USER_AGENT',
+            'FreshMarketERP/1.0 ('.env('APP_URL', 'http://localhost').')'
+        ),
+    ],
+
 ];

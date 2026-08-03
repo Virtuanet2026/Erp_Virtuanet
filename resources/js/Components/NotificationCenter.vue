@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 
@@ -31,7 +31,7 @@ const markAsRead = async (notificationId) => {
         const index = notifications.value.findIndex(n => n.id === notificationId);
         if (index !== -1) {
             notifications.value.splice(index, 1);
-            unreadCount.value--;
+            unreadCount.value = Math.max(0, unreadCount.value - 1);
         }
     } catch (error) {
         console.error('Error al marcar como leída:', error);
@@ -83,6 +83,13 @@ onMounted(() => {
     document.addEventListener('click', closeDropdown);
 });
 
+onUnmounted(() => {
+    document.removeEventListener('click', closeDropdown);
+    if (user.value && window.Echo) {
+        window.Echo.leave(`App.Models.User.${user.value.id}`);
+    }
+});
+
 // Formatear fecha
 const formatDate = (date) => {
     const now = new Date();
@@ -101,15 +108,17 @@ const formatDate = (date) => {
         <!-- Botón campana -->
         <button 
             @click="toggleDropdown"
-            class="relative p-2 text-gray-600 hover:text-gray-900 focus:outline-none transition-colors"
+            class="relative grid h-10 w-10 place-items-center rounded-xl border border-transparent text-slate-500 transition hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
             title="Notificaciones"
+            aria-label="Abrir notificaciones"
+            :aria-expanded="showDropdown"
         >
             <i class="pi pi-bell text-xl"></i>
             
             <!-- Badge contador -->
             <span 
                 v-if="unreadCount > 0"
-                class="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full animate-pulse"
+                class="absolute -right-1 -top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-950"
             >
                 {{ unreadCount > 9 ? '9+' : unreadCount }}
             </span>
@@ -118,17 +127,17 @@ const formatDate = (date) => {
         <!-- Dropdown -->
         <div 
             v-if="showDropdown"
-            class="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl z-50 border border-gray-200"
+            class="absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900"
         >
             <!-- Header -->
-            <div class="px-4 py-3 border-b border-gray-200 flex justify-between items-center">
-                <h3 class="text-sm font-semibold text-gray-900">
+            <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">
                     Notificaciones
                 </h3>
                 <button 
                     v-if="unreadCount > 0"
                     @click="markAllAsRead"
-                    class="text-xs text-blue-600 hover:text-blue-800 transition-colors"
+                    class="text-xs font-semibold text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400"
                 >
                     Marcar todas como leídas
                 </button>
@@ -138,7 +147,7 @@ const formatDate = (date) => {
             <div class="max-h-96 overflow-y-auto">
                 <div 
                     v-if="notifications.length === 0"
-                    class="px-4 py-8 text-center text-gray-500"
+                    class="px-4 py-10 text-center text-slate-500 dark:text-slate-400"
                 >
                     <i class="pi pi-inbox text-4xl mb-2"></i>
                     <p class="text-sm">No tienes notificaciones</p>
@@ -147,7 +156,7 @@ const formatDate = (date) => {
                 <div
                     v-for="notification in notifications"
                     :key="notification.id"
-                    class="px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 transition-colors"
+                    class="cursor-pointer border-b border-slate-100 px-4 py-3 transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
                     @click="markAsRead(notification.id)"
                 >
                     <div class="flex items-start">

@@ -9,11 +9,23 @@ import InputText from 'primevue/inputtext';
 import Dropdown from 'primevue/dropdown';
 import Tag from 'primevue/tag';
 import Card from 'primevue/card';
+import PrintPreviewModal from '@/Components/PrintPreviewModal.vue';
 
 const props = defineProps({
     quotations: Object,
     filters: Object,
 });
+
+// Vista previa del PDF de una cotización
+const printPreview = ref({ visible: false, url: null, title: '' });
+
+const openPdfPreview = (quotation) => {
+    printPreview.value = {
+        visible: true,
+        url: route('quotations.pdf', quotation.id),
+        title: `Cotización ${quotation.quotation_number}`,
+    };
+};
 
 const search = ref(props.filters.search || '');
 const status = ref(props.filters.status || '');
@@ -164,6 +176,14 @@ const formatDate = (value) => {
                                         <Link :href="route('quotations.show', slotProps.data.id)">
                                             <Button icon="pi pi-eye" severity="info" text rounded />
                                         </Link>
+                                        <Button
+                                            icon="pi pi-file-pdf"
+                                            severity="danger"
+                                            text
+                                            rounded
+                                            v-tooltip.top="'Ver PDF'"
+                                            @click="openPdfPreview(slotProps.data)"
+                                        />
                                     </div>
                                 </template>
                             </Column>
@@ -194,5 +214,12 @@ const formatDate = (value) => {
                 </Card>
             </div>
         </div>
+        <!-- Vista previa del PDF -->
+        <PrintPreviewModal
+            v-model:visible="printPreview.visible"
+            mode="pdf"
+            :url="printPreview.url"
+            :title="printPreview.title"
+        />
     </AuthenticatedLayout>
 </template>

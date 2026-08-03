@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from 'primevue/card';
@@ -9,6 +9,7 @@ import Textarea from 'primevue/textarea';
 import Button from 'primevue/button';
 import FormField from '@/Components/FormField.vue';
 import LoadingSpinner from '@/Components/LoadingSpinner.vue';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
 
 const props = defineProps({
     products: Array,
@@ -30,6 +31,10 @@ const adjustTypes = [
     { label: 'Salida', value: 'salida' },
     { label: 'Merma', value: 'merma' },
 ];
+
+const selectedProduct = computed(() => (
+    props.products.find((product) => product.id === form.product_id) || null
+));
 
 const submit = () => {
     form.post(route('inventory.adjust.store'), {
@@ -76,7 +81,26 @@ const submit = () => {
                                         filter
                                         class="w-full"
                                         :class="{ 'p-invalid': form.errors.product_id }"
-                                    ></Dropdown>
+                                    >
+                                        <template #value>
+                                            <ProductIdentity
+                                                v-if="selectedProduct"
+                                                :image-url="selectedProduct.main_image_url"
+                                                :name="selectedProduct.name"
+                                                :sku="selectedProduct.sku"
+                                                size="sm"
+                                            />
+                                            <span v-else class="text-slate-500">Seleccionar producto</span>
+                                        </template>
+                                        <template #option="{ option }">
+                                            <ProductIdentity
+                                                :image-url="option.main_image_url"
+                                                :name="option.name"
+                                                :sku="option.sku"
+                                                size="sm"
+                                            />
+                                        </template>
+                                    </Dropdown>
                                 </FormField>
 
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

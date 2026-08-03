@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
 /**
  * Modelo central para la gestión del Catálogo de Productos.
  * Administra la información técnica, comercial y de inventario de los artículos.
@@ -46,6 +47,10 @@ class Product extends Model
         'images' => 'array',
         'variants' => 'array',
     ];
+
+    protected $appends = [
+        'main_image_url',
+    ];
     /**
      * Boot del modelo para la generación automática de slugs.
      * @return void
@@ -59,6 +64,17 @@ class Product extends Model
                 $product->slug = Str::slug($product->name);
             }
         });
+    }
+
+    protected static function booted(): void
+    {
+        $forgetStats = function (Product $product): void {
+            Cache::forget('company:'.($product->company_id ?? 'global').':product-stats');
+        };
+
+        static::saved($forgetStats);
+        static::deleted($forgetStats);
+        static::restored($forgetStats);
     }
     /**
      * Obtiene la empresa propietaria del producto.
@@ -123,5 +139,12 @@ class Product extends Model
     public function getMainImage(): ?string
     {
         return $this->images[0] ?? null;
+    }
+
+    public function getMainImageUrlAttribute(): ?string
+    {
+        $image = $this->getMainImage();
+
+        return $image ? '/storage/'.$image : null;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -84,5 +85,15 @@ class Category extends Model
     public function isParent(): bool
     {
         return $this->parent_id === null;
+    }
+
+    protected static function booted(): void
+    {
+        $forgetCategories = function (Category $category): void {
+            Cache::forget('company:'.($category->company_id ?? 'global').':categories');
+        };
+
+        static::saved($forgetCategories);
+        static::deleted($forgetCategories);
     }
 }

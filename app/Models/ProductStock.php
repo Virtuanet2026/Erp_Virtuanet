@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Modelo para la gestión de existencias por almacén.
@@ -49,5 +50,16 @@ class ProductStock extends Model
     public function getAvailableAttribute(): int
     {
         return $this->quantity - $this->reserved;
+    }
+
+    protected static function booted(): void
+    {
+        $forgetStats = function (ProductStock $stock): void {
+            $companyId = $stock->product()->value('company_id');
+            Cache::forget('company:'.($companyId ?? 'global').':product-stats');
+        };
+
+        static::saved($forgetStats);
+        static::deleted($forgetStats);
     }
 }

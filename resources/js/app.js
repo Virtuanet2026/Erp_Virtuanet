@@ -8,16 +8,16 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
 import PrimeVue from 'primevue/config';
 import Aura from '@primevue/themes/aura';
+import primevueEs from './locales/primevue-es';
 import 'primeicons/primeicons.css';
 
 import ConfirmationService from 'primevue/confirmationservice';
 import ConfirmDialog from 'primevue/confirmdialog';
 import ToastService from 'primevue/toastservice';
 import Toast from 'primevue/toast';
-// NUEVO: Importar la directiva Tooltip
-import Tooltip from 'primevue/tooltip'; 
+import Tooltip from 'primevue/tooltip';
 
-const appName = import.meta.env.VITE_APP_NAME || 'ERP Teknobyte';
+const appName = import.meta.env.VITE_APP_NAME || 'FreshMarket';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -37,16 +37,19 @@ createInertiaApp({
             .use(plugin)
             .use(ZiggyVue)
             .use(PrimeVue, {
+                locale: primevueEs,
                 theme: {
                     preset: Aura,
+                    options: {
+                        darkModeSelector: '.dark',
+                    },
                 },
             })
             .use(ConfirmationService)
             .use(ToastService)
-            .use(VueApexCharts)
             .component('ConfirmDialog', ConfirmDialog)
-            .directive('tooltip', Tooltip) 
             .component('Toast', Toast)
+            .directive('tooltip', Tooltip)
             .mount(el);
     },
 
@@ -55,15 +58,21 @@ createInertiaApp({
     },
 });
 
-// Configuración de Laravel Echo para notificaciones en tiempo real
-import Echo from 'laravel-echo';
-import Pusher from 'pusher-js';
+// Configuración de Laravel Echo para notificaciones en tiempo real.
+// Se carga de forma diferida para no incluir pusher-js en el bundle
+// principal cuando el broadcasting no está configurado.
+if (import.meta.env.VITE_PUSHER_APP_KEY) {
+    Promise.all([
+        import('laravel-echo'),
+        import('pusher-js'),
+    ]).then(([{ default: Echo }, { default: Pusher }]) => {
+        window.Pusher = Pusher;
 
-window.Pusher = Pusher;
-
-window.Echo = new Echo({
-    broadcaster: 'pusher',
-    key: import.meta.env.VITE_PUSHER_APP_KEY,
-    cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER,
-    forceTLS: true
-});
+        window.Echo = new Echo({
+            broadcaster: 'pusher',
+            key: import.meta.env.VITE_PUSHER_APP_KEY,
+            cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER,
+            forceTLS: true
+        });
+    });
+}

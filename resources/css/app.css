@@ -2,3 +2,118 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+    html {
+        @apply scroll-smooth bg-slate-50;
+    }
+
+    body {
+        @apply min-h-screen bg-slate-50 text-slate-700 selection:bg-blue-200 selection:text-blue-950 dark:bg-slate-950 dark:text-slate-300 dark:selection:bg-blue-800 dark:selection:text-white;
+    }
+
+    button,
+    a,
+    input,
+    select,
+    textarea {
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900;
+    }
+}
+
+@layer components {
+    .page-shell {
+        @apply mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8;
+    }
+
+    .page-shell-wide {
+        @apply mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8;
+    }
+
+    .surface-card {
+        @apply rounded-2xl border border-slate-200/80 bg-white shadow-soft transition-colors dark:border-slate-800 dark:bg-slate-900;
+    }
+
+    .surface-card-interactive {
+        @apply surface-card transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-panel dark:hover:border-blue-900;
+    }
+
+    .eyebrow {
+        @apply text-xs font-bold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400;
+    }
+
+    .page-title {
+        @apply text-xl font-semibold tracking-tight text-slate-800 sm:text-2xl dark:text-slate-200;
+    }
+
+    .page-description {
+        @apply mt-1 text-sm text-slate-500 dark:text-slate-400;
+    }
+
+    .stat-label {
+        @apply text-sm font-medium text-slate-500 dark:text-slate-400;
+    }
+
+    .stat-value {
+        @apply mt-2 text-2xl font-bold tracking-tight text-slate-700 dark:text-slate-200;
+    }
+
+    .field-label {
+        @apply mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300;
+    }
+
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-600/20 disabled:pointer-events-none disabled:opacity-50;
+    }
+
+    .btn-secondary {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+    }
+
+    .field-control {
+        @apply block w-full rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white;
+    }
+}
+
+@layer utilities {
+    .app-backdrop {
+        background-image:
+            radial-gradient(circle at 8% 0%, rgb(59 130 246 / 0.08), transparent 28rem),
+            radial-gradient(circle at 92% 8%, rgb(127 166 16 / 0.07), transparent 26rem);
+    }
+
+    .dark .app-backdrop {
+        background-image:
+            radial-gradient(circle at 8% 0%, rgb(37 99 235 / 0.12), transparent 28rem),
+            radial-gradient(circle at 92% 8%, rgb(127 166 16 / 0.08), transparent 26rem);
+    }
+}
+
+/* PrimeVue: armonizar componentes de terceros con las superficies del ERP. */
+.p-component {
+    font-family: inherit;
+}
+
+.p-datatable {
+    overflow: hidden;
+    border-radius: 0.875rem;
+}
+
+.p-datatable .p-datatable-thead > tr > th {
+    background: rgb(248 250 252);
+    color: rgb(71 85 105);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.dark .p-datatable .p-datatable-thead > tr > th {
+    background: rgb(15 23 42);
+    color: rgb(148 163 184);
+}
+
+.p-inputtext,
+.p-select,
+.p-datepicker {
+    border-radius: 0.75rem;
+}

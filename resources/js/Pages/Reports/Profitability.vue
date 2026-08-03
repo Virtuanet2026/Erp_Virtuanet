@@ -75,6 +75,19 @@ const chartOptions = {
         }
     }
 };
+
+const exportParams = () => new URLSearchParams({
+    date_from: startDate.value.toISOString().split('T')[0],
+    date_to: endDate.value.toISOString().split('T')[0],
+}).toString();
+
+const exportPDF = () => {
+    window.open(`/reports/profitability/pdf?${exportParams()}`, '_blank');
+};
+
+const exportExcel = () => {
+    window.location.href = `/reports/profitability/excel?${exportParams()}`;
+};
 </script>
 
 <template>
@@ -87,8 +100,8 @@ const chartOptions = {
                     Reporte de Utilidades
                 </h2>
                 <div class="flex gap-2">
-                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
-                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" />
+                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" @click="exportExcel" />
+                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
         </template>

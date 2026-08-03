@@ -1,140 +1,133 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Card from 'primevue/card';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import apexcharts from 'vue3-apexcharts';
-import Calendar from 'primevue/calendar'; //nuevo
-import { router } from '@inertiajs/vue3'; //nuevo      
-//nueva const
+import Calendar from 'primevue/calendar';
+import { useTheme } from '@/composables/useTheme';
+
 const props = defineProps({
     kpis: Object,
     recentActivity: Array,
     charts: Object,
     filters: Object,
+    rankings: Object,
 });
+
+const { isDark } = useTheme();
+const chartMode = computed(() => (isDark.value ? 'dark' : 'light'));
+const gridColor = computed(() => (isDark.value ? '#374151' : '#e5e7eb'));
+
+// CLP no usa decimales (formato es-CL: $1.234.567)
+const clpFormatter = new Intl.NumberFormat('es-CL', {
+    style: 'currency',
+    currency: 'CLP',
+    maximumFractionDigits: 0,
+});
+const formatMoney = (value) => clpFormatter.format(Number(value) || 0);
+
 // Filtros de fecha
 const selectedDates = ref([
     props.filters?.start_date ? new Date(props.filters.start_date) : new Date(),
     props.filters?.end_date ? new Date(props.filters.end_date) : new Date()
 ]);
 
-// Función para aplicar filtros
+// Formatear como YYYY-MM-DD en hora local (toISOString usa UTC y puede
+// desplazar la fecha un día según la zona horaria)
+const toDateString = (date) => {
+    const offset = date.getTimezoneOffset() * 60000;
+    return new Date(date.getTime() - offset).toISOString().split('T')[0];
+};
+
 const applyFilters = () => {
-    if (selectedDates.value && selectedDates.value.length === 2 && selectedDates.value[0] && selectedDates.value[1]) {
-        router.visit('/dashboard', {
-            method: 'get',
-            data: {
-                start_date: selectedDates.value[0].toISOString().split('T')[0],
-                end_date: selectedDates.value[1].toISOString().split('T')[0]
-            },
+    if (selectedDates.value?.length === 2 && selectedDates.value[0] && selectedDates.value[1]) {
+        router.get('/dashboard', {
+            start_date: toDateString(selectedDates.value[0]),
+            end_date: toDateString(selectedDates.value[1]),
+        }, {
             preserveState: true,
-            preserveScroll: true
+            preserveScroll: true,
         });
     }
 };
 
-// Configuración del gráfico de ventas por día
-const activityChartOptions = ref({
+// Los gráficos se definen como computed para que reaccionen tanto al cambio
+// de tema como a los nuevos datos al aplicar filtros (preserveState mantiene
+// el componente montado, por lo que un ref estático nunca se actualizaría).
+
+// Ventas por día
+const activityChartOptions = computed(() => ({
     chart: {
         type: 'line',
         height: 350,
-        toolbar: {
-            show: false
-        },
+        toolbar: { show: false },
         background: 'transparent'
     },
-    theme: {
-        mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-    },
+    theme: { mode: chartMode.value },
     stroke: {
         curve: 'smooth',
         width: 3
     },
     xaxis: {
         categories: props.charts.salesByDay?.map(item => item.date) || [],
-        labels: {
-            style: {
-                colors: '#9ca3af'
-            }
-        }
+        labels: { style: { colors: '#9ca3af' } }
     },
     yaxis: {
         labels: {
-            style: {
-                colors: '#9ca3af'
-            },
-            formatter: function(value) {
-                return 'S/ ' + value.toFixed(2);
-            }
+            style: { colors: '#9ca3af' },
+            formatter: formatMoney
         }
     },
     colors: ['#3b82f6'],
-    grid: {
-        borderColor: '#374151'
-    },
+    grid: { borderColor: gridColor.value },
     tooltip: {
-        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-        y: {
-            formatter: function(value) {
-                return 'S/ ' + value.toFixed(2);
-            }
-        }
+        theme: chartMode.value,
+        y: { formatter: formatMoney }
     }
-});
+}));
 
-const activityChartSeries = ref([{
+const activityChartSeries = computed(() => [{
     name: 'Ventas',
-    data: props.charts.salesByDay?.map(item => parseFloat(item.total)) || []
+    data: props.charts.salesByDay?.map(item => Number(item.total)) || []
 }]);
 
-// Configuración del gráfico por módulo
-const moduleChartOptions = ref({
+// Actividad por módulo
+const moduleChartOptions = computed(() => ({
     chart: {
         type: 'donut',
         height: 350,
         background: 'transparent'
     },
-    theme: {
-        mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-    },
+    theme: { mode: chartMode.value },
     labels: props.charts.activityByModule?.map(item => item.module || 'Sin módulo') || [],
     colors: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'],
     legend: {
         position: 'bottom',
-        labels: {
-            colors: '#9ca3af'
-        }
+        labels: { colors: '#9ca3af' }
     },
     dataLabels: {
         enabled: true,
-        style: {
-            colors: ['#fff']
-        }
+        style: { colors: ['#fff'] }
     },
-    tooltip: {
-        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-    }
-});
+    tooltip: { theme: chartMode.value }
+}));
 
-const moduleChartSeries = ref(
-    props.charts.activityByModule?.map(item => item.count) || []   
+const moduleChartSeries = computed(() =>
+    props.charts.activityByModule?.map(item => Number(item.count)) || []
 );
-// Configuración del gráfico de comparación mes a mes
-const comparisonChartOptions = ref({
+
+// Comparación mes a mes
+const comparisonChartOptions = computed(() => ({
     chart: {
         type: 'bar',
         height: 350,
-        toolbar: {
-            show: false
-        },
+        toolbar: { show: false },
         background: 'transparent'
     },
-    theme: {
-        mode: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-    },
+    theme: { mode: chartMode.value },
     plotOptions: {
         bar: {
             horizontal: false,
@@ -144,55 +137,96 @@ const comparisonChartOptions = ref({
     },
     dataLabels: {
         enabled: true,
-        formatter: function(value) {
-            return 'S/ ' + value.toFixed(2);
-        },
-        style: {
-            colors: ['#fff']
-        }
+        formatter: formatMoney,
+        style: { colors: ['#fff'] }
     },
     xaxis: {
         categories: [
             props.charts.monthComparison?.previous?.month || 'Mes Anterior',
             props.charts.monthComparison?.current?.month || 'Mes Actual'
         ],
-        labels: {
-            style: {
-                colors: '#9ca3af'
-            }
-        }
+        labels: { style: { colors: '#9ca3af' } }
     },
     yaxis: {
         labels: {
-            style: {
-                colors: '#9ca3af'
-            },
-            formatter: function(value) {
-                return 'S/ ' + value.toFixed(2);
-            }
+            style: { colors: '#9ca3af' },
+            formatter: formatMoney
         }
     },
     colors: ['#6366f1'],
-    grid: {
-        borderColor: '#374151'
-    },
+    grid: { borderColor: gridColor.value },
     tooltip: {
-        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-        y: {
-            formatter: function(value) {
-                return 'S/ ' + value.toFixed(2);
-            }
-        }
+        theme: chartMode.value,
+        y: { formatter: formatMoney }
     }
-});
+}));
 
-const comparisonChartSeries = ref([{
+const comparisonChartSeries = computed(() => [{
     name: 'Ventas',
     data: [
-        props.charts.monthComparison?.previous?.sales || 0,
-        props.charts.monthComparison?.current?.sales || 0
+        Number(props.charts.monthComparison?.previous?.sales) || 0,
+        Number(props.charts.monthComparison?.current?.sales) || 0
     ]
 }]);
+
+const kpiCards = computed(() => [
+    {
+        label: 'Clientes',
+        value: Number(props.kpis.totalCustomers || 0).toLocaleString('es-CL'),
+        detail: `${Number(props.kpis.activeCustomers || 0).toLocaleString('es-CL')} activos`,
+        icon: 'pi pi-users',
+        accent: 'text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-300',
+    },
+    {
+        label: 'Productos',
+        value: Number(props.kpis.totalProducts || 0).toLocaleString('es-CL'),
+        detail: `${Number(props.kpis.activeProducts || 0).toLocaleString('es-CL')} activos`,
+        icon: 'pi pi-box',
+        accent: 'text-lime-700 bg-lime-50 dark:bg-lime-950/50 dark:text-lime-300',
+    },
+    {
+        label: 'Ventas del período',
+        value: formatMoney(props.kpis.monthlySales),
+        detail: 'Ventas confirmadas',
+        icon: 'pi pi-shopping-cart',
+        accent: 'text-orange-700 bg-orange-50 dark:bg-orange-950/50 dark:text-orange-300',
+    },
+    {
+        label: 'Por cobrar',
+        value: formatMoney(props.kpis.pendingBalance),
+        detail: 'Saldo pendiente',
+        icon: 'pi pi-wallet',
+        accent: 'text-violet-700 bg-violet-50 dark:bg-violet-950/50 dark:text-violet-300',
+    },
+    {
+        label: 'Ingresos',
+        value: formatMoney(props.kpis.totalRevenue),
+        detail: 'En el período',
+        icon: 'pi pi-arrow-up-right',
+        accent: 'text-cyan-700 bg-cyan-50 dark:bg-cyan-950/50 dark:text-cyan-300',
+    },
+    {
+        label: 'Costos',
+        value: formatMoney(props.kpis.totalCost),
+        detail: 'Costo de productos',
+        icon: 'pi pi-arrow-down-right',
+        accent: 'text-rose-700 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-300',
+    },
+    {
+        label: 'Ganancia bruta',
+        value: formatMoney(props.kpis.grossProfit),
+        detail: 'Ingresos menos costos',
+        icon: 'pi pi-chart-line',
+        accent: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-300',
+    },
+    {
+        label: 'Margen',
+        value: `${Number(props.kpis.profitMargin || 0).toFixed(1)}%`,
+        detail: 'Rentabilidad bruta',
+        icon: 'pi pi-percentage',
+        accent: 'text-amber-700 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-300',
+    },
+]);
 </script>
 
 <template>
@@ -200,13 +234,15 @@ const comparisonChartSeries = ref([{
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex items-center justify-between">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                    Dashboard
-                </h2>
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <p class="eyebrow">Resumen operativo</p>
+                    <h1 class="page-title">Dashboard</h1>
+                    <p class="page-description">Una vista clara del rendimiento comercial y la actividad reciente.</p>
+                </div>
                 
                 <!-- 📅 Selector de fechas con botón filtrar -->
-                <div class="flex items-center gap-3">
+                <div class="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
                     <Calendar 
                         v-model="selectedDates" 
                         selectionMode="range" 
@@ -214,11 +250,11 @@ const comparisonChartSeries = ref([{
                         :manualInput="false"
                         showButtonBar
                         placeholder="Seleccionar rango de fechas"
-                        class="w-80"
+                        class="w-full sm:w-80"
                     />
                     <button 
                         @click="applyFilters"
-                        class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                        class="btn-primary whitespace-nowrap"
                     >
                         <i class="pi pi-filter mr-2"></i>
                         Filtrar
@@ -227,136 +263,35 @@ const comparisonChartSeries = ref([{
             </div>
         </template>
 
-        <div class="py-8">
-            <div class="mx-auto max-w-7xl sm:px-6 lg:px-8 space-y-6">
+        <div class="page-shell">
+            <div class="space-y-6">
                 <!-- KPIs -->
-                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                    <!-- Total Clientes -->
-                    <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Total Clientes</p>
-                                    <h3 class="text-4xl font-bold">{{ kpis.totalCustomers }}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-users"></i>
-                                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div
+                        v-for="card in kpiCards"
+                        :key="card.label"
+                        class="surface-card-interactive overflow-hidden p-5"
+                    >
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-500 dark:text-slate-400">{{ card.label }}</p>
+                                <p class="mt-2 truncate text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+                                    {{ card.value }}
+                                </p>
+                                <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">{{ card.detail }}</p>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Total Productos -->
-                    <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Total Productos</p>
-                                    <h3 class="text-4xl font-bold">{{ kpis.totalProducts }}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-box"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Ventas del Mes -->
-                    <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Ventas del Mes</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ (Number(kpis.monthlySales) || 0).toFixed(2)}}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-shopping-cart"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Por Cobrar -->
-                    <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Por Cobrar</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ (Number(kpis.pendingBalance) || 0).toFixed(2) }}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-money-bill"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Ingresos Totales -->
-                    <div class="bg-gradient-to-br from-cyan-500 to-cyan-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Ingresos Totales</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.totalRevenue || 0).toFixed(2) }}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-dollar"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Costos Totales -->
-                    <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Costos Totales</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.totalCost || 0).toFixed(2) }}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-minus-circle"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Ganancia Bruta -->
-                    <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Ganancia Bruta</p>
-                                    <h3 class="text-3xl font-bold">S/ {{ Number(kpis.grossProfit || 0).toFixed(2) }}</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-chart-line"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Margen de Ganancia -->
-                    <div class="bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl shadow-lg overflow-hidden transform transition hover:scale-105">
-                        <div class="p-6">
-                            <div class="flex items-center justify-between text-white">
-                                <div class="flex-1">
-                                    <p class="text-sm font-medium opacity-90 mb-1">Margen de Ganancia</p>
-                                    <h3 class="text-4xl font-bold">{{ Number(kpis.profitMargin || 0).toFixed(1) }}%</h3>
-                                </div>
-                                <div class="text-5xl opacity-30">
-                                    <i class="pi pi-percentage"></i>
-                                </div>
-                            </div>
+                            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl" :class="card.accent">
+                                <i :class="card.icon"></i>
+                            </span>
                         </div>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Ventas por Día -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                    <div class="surface-card overflow-hidden">
                         <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                <i class="pi pi-chart-line mr-2 text-blue-500"></i>
+                            <h3 class="mb-4 text-lg font-bold text-slate-900 dark:text-white">
+                                <i class="pi pi-chart-line mr-2 text-blue-600"></i>
                                 Ventas de los últimos 30 días
                             </h3>
                             <apexcharts 
@@ -369,10 +304,10 @@ const comparisonChartSeries = ref([{
                     </div>
 
                     <!-- Actividad por Módulo -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                    <div class="surface-card overflow-hidden">
                         <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                <i class="pi pi-chart-pie mr-2 text-purple-500"></i>
+                            <h3 class="mb-4 text-lg font-bold text-slate-900 dark:text-white">
+                                <i class="pi pi-chart-pie mr-2 text-lime-600"></i>
                                 Actividad por Módulo
                             </h3>
                             <apexcharts 
@@ -384,11 +319,11 @@ const comparisonChartSeries = ref([{
                         </div>
                     </div>
                                         <!-- Comparación Mes a Mes -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                    <div class="surface-card overflow-hidden lg:col-span-2">
                         <div class="p-6">
                             <div class="flex items-center justify-between mb-4">
-                                <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                                    <i class="pi pi-chart-bar mr-2 text-indigo-500"></i>
+                                <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+                                    <i class="pi pi-chart-bar mr-2 text-orange-600"></i>
                                     Comparación Mes a Mes
                                 </h3>
                                 <span 
@@ -412,21 +347,21 @@ const comparisonChartSeries = ref([{
                 <!-- Top Clientes y Productos -->
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Top 5 Clientes -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                    <div class="surface-card overflow-hidden">
                         <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                <i class="pi pi-users mr-2 text-blue-500"></i>
+                            <h3 class="mb-4 text-lg font-bold text-slate-900 dark:text-white">
+                                <i class="pi pi-users mr-2 text-blue-600"></i>
                                 Top 5 Clientes
                             </h3>
                             <DataTable 
-                                :value="kpis.rankings?.topCustomers || []" 
+                                :value="rankings?.topCustomers || []"
                                 stripedRows
                             >
                                 <Column field="name" header="Cliente" style="min-width: 200px"></Column>
                                 <Column field="total_sales" header="Total Ventas" style="min-width: 150px">
                                     <template #body="slotProps">
                                         <span class="font-semibold text-green-600">
-                                            S/ {{ Number(slotProps.data.total_sales).toFixed(2) }}
+                                            {{ formatMoney(slotProps.data.total_sales) }}
                                         </span>
                                     </template>
                                 </Column>
@@ -435,14 +370,14 @@ const comparisonChartSeries = ref([{
                     </div>
 
                     <!-- Top 5 Productos -->
-                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                    <div class="surface-card overflow-hidden">
                         <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                <i class="pi pi-box mr-2 text-purple-500"></i>
+                            <h3 class="mb-4 text-lg font-bold text-slate-900 dark:text-white">
+                                <i class="pi pi-box mr-2 text-lime-600"></i>
                                 Top 5 Productos
                             </h3>
                             <DataTable 
-                                :value="kpis.rankings?.topProducts || []" 
+                                :value="rankings?.topProducts || []"
                                 stripedRows
                             >
                                 <Column field="name" header="Producto" style="min-width: 200px"></Column>
@@ -456,7 +391,7 @@ const comparisonChartSeries = ref([{
                                 <Column field="total_sales" header="Total Ventas" style="min-width: 150px">
                                     <template #body="slotProps">
                                         <span class="font-semibold text-green-600">
-                                            S/ {{ Number(slotProps.data.total_sales).toFixed(2) }}
+                                            {{ formatMoney(slotProps.data.total_sales) }}
                                         </span>
                                     </template>
                                 </Column>
@@ -466,10 +401,10 @@ const comparisonChartSeries = ref([{
                 </div>
 
                 <!-- Actividad Reciente -->
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
+                <div class="surface-card overflow-hidden">
                     <div class="p-6">
-                        <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                            <i class="pi pi-history mr-2 text-green-500"></i>
+                        <h3 class="mb-4 text-lg font-bold text-slate-900 dark:text-white">
+                            <i class="pi pi-history mr-2 text-emerald-600"></i>
                             Actividad Reciente
                         </h3>
                         <DataTable 

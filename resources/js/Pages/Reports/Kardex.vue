@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from 'primevue/card';
@@ -8,6 +8,7 @@ import Calendar from 'primevue/calendar';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Dropdown from 'primevue/dropdown';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
 
 const props = defineProps({
     product: Object,
@@ -21,6 +22,9 @@ const productId = ref(props.filters?.product_id);
 const warehouseId = ref(props.filters?.warehouse_id);
 const startDate = ref(props.filters?.start_date ? new Date(props.filters.start_date) : new Date(new Date().setMonth(new Date().getMonth() - 1)));
 const endDate = ref(props.filters?.end_date ? new Date(props.filters.end_date) : new Date());
+const selectedProduct = computed(() => (
+    props.products.find((item) => item.id === productId.value) || props.product || null
+));
 
 const applyFilters = () => {
     if (!productId.value) {
@@ -43,6 +47,32 @@ const formatNumber = (value) => {
 const formatDate = (date) => {
     return new Date(date).toLocaleString('es-PE');
 };
+
+const exportUrl = (format) => {
+    if (!productId.value) {
+        alert('Debe seleccionar un producto');
+        return null;
+    }
+
+    const params = new URLSearchParams({
+        product_id: productId.value,
+        start_date: startDate.value.toISOString().split('T')[0],
+        end_date: endDate.value.toISOString().split('T')[0],
+    });
+    if (warehouseId.value) params.set('warehouse_id', warehouseId.value);
+
+    return `/reports/kardex/${format}?${params.toString()}`;
+};
+
+const exportPDF = () => {
+    const url = exportUrl('pdf');
+    if (url) window.open(url, '_blank');
+};
+
+const exportExcel = () => {
+    const url = exportUrl('excel');
+    if (url) window.location.href = url;
+};
 </script>
 
 <template>
@@ -55,8 +85,8 @@ const formatDate = (date) => {
                     Kardex de Productos
                 </h2>
                 <div class="flex gap-2">
-                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
-                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" />
+                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" @click="exportExcel" />
+                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
         </template>
@@ -69,7 +99,26 @@ const formatDate = (date) => {
                         <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Producto *</label>
-                                <Dropdown v-model="productId" :options="products" optionLabel="name" optionValue="id" placeholder="Seleccionar producto" class="w-full" filter />
+                                <Dropdown v-model="productId" :options="products" optionLabel="name" optionValue="id" placeholder="Seleccionar producto" class="w-full" filter>
+                                    <template #value>
+                                        <ProductIdentity
+                                            v-if="selectedProduct"
+                                            :image-url="selectedProduct.main_image_url"
+                                            :name="selectedProduct.name"
+                                            :sku="selectedProduct.sku"
+                                            size="sm"
+                                        />
+                                        <span v-else class="text-slate-500">Seleccionar producto</span>
+                                    </template>
+                                    <template #option="{ option }">
+                                        <ProductIdentity
+                                            :image-url="option.main_image_url"
+                                            :name="option.name"
+                                            :sku="option.sku"
+                                            size="sm"
+                                        />
+                                    </template>
+                                </Dropdown>
                             </div>
                             <div v-if="warehouses && warehouses.length > 0">
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Almacén</label>
@@ -99,7 +148,13 @@ const formatDate = (date) => {
                         </div>
                     </template>
                     <template #content>
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+                            <ProductIdentity
+                                :image-url="product.main_image_url"
+                                :name="product.name"
+                                :sku="product.sku"
+                                size="lg"
+                            />
                             <div>
                                 <div class="text-sm text-gray-500 dark:text-gray-400">SKU</div>
                                 <div class="text-lg font-semibold">{{ product.sku }}</div>

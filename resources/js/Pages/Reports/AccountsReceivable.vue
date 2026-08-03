@@ -39,6 +39,18 @@ const getDaysOverdue = (dueDate) => {
     const diff = Math.floor((today - due) / (1000 * 60 * 60 * 24));
     return diff > 0 ? diff : 0;
 };
+
+const exportParams = () => new URLSearchParams({
+    status: props.filters?.status || 'all',
+}).toString();
+
+const exportPDF = () => {
+    window.open(`/reports/accounts-receivable/pdf?${exportParams()}`, '_blank');
+};
+
+const exportExcel = () => {
+    window.location.href = `/reports/accounts-receivable/excel?${exportParams()}`;
+};
 </script>
 
 <template>
@@ -51,8 +63,8 @@ const getDaysOverdue = (dueDate) => {
                     Cuentas por Cobrar
                 </h2>
                 <div class="flex gap-2">
-                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" />
-                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" />
+                    <Button label="Exportar Excel" icon="pi pi-file-excel" severity="success" size="small" @click="exportExcel" />
+                    <Button label="Exportar PDF" icon="pi pi-file-pdf" severity="danger" size="small" @click="exportPDF" />
                 </div>
             </div>
         </template>

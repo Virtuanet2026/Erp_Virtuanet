@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
@@ -25,6 +25,10 @@ const props = defineProps({
     filters: Object,
 });
 
+const page = usePage();
+const canCreate = page.props.auth.permissions.includes('users.create');
+const canEdit = page.props.auth.permissions.includes('users.edit');
+const canDelete = page.props.auth.permissions.includes('users.delete');
 const confirm = useConfirm();
 const toast = useToast();
 const search = ref(props.filters.search || '');
@@ -71,7 +75,7 @@ const getSeverity = (isActive) => {
                 <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
                     Gestión de Usuarios
                 </h2>
-                <Link :href="route('users.create')">
+                <Link v-if="canCreate" :href="route('users.create')">
                     <Button label="Nuevo Usuario" icon="pi pi-plus" ></Button>
                 </Link>
             </div>
@@ -111,8 +115,15 @@ const getSeverity = (isActive) => {
                                 <Column field="name" header="Nombre" sortable>
                                     <template #body="slotProps">
                                         <div class="flex items-center gap-3">
-                                            <div class="flex items-center justify-center w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900">
-                                                <i class="pi pi-user text-blue-600 dark:text-blue-300"></i>
+                                            <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 ring-1 ring-slate-200 dark:bg-blue-900 dark:ring-slate-700">
+                                                <img
+                                                    v-if="slotProps.data.avatar_url"
+                                                    :src="slotProps.data.avatar_url"
+                                                    :alt="`Foto de ${slotProps.data.name}`"
+                                                    class="h-full w-full object-cover"
+                                                    loading="lazy"
+                                                />
+                                                <i v-else class="pi pi-user text-blue-600 dark:text-blue-300"></i>
                                             </div>
                                             <div>
                                                 <div class="font-semibold">{{ slotProps.data.name }}</div>
@@ -151,10 +162,11 @@ const getSeverity = (isActive) => {
                                             <Link :href="route('users.show', slotProps.data.id)">
                                                 <Button icon="pi pi-eye" severity="info" size="small" text rounded />
                                             </Link>
-                                            <Link :href="route('users.edit', slotProps.data.id)">
+                                            <Link v-if="canEdit" :href="route('users.edit', slotProps.data.id)">
                                                 <Button icon="pi pi-pencil" severity="warning" size="small" text rounded />
                                             </Link>
-                                            <Button 
+                                            <Button
+                                                v-if="canDelete && slotProps.data.id !== page.props.auth.user.id"
                                                 icon="pi pi-trash" 
                                                 severity="danger" 
                                                 size="small" 

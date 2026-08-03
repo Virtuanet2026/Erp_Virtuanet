@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 import Card from 'primevue/card';
 import Button from 'primevue/button';
@@ -9,12 +9,17 @@ import InputNumber from 'primevue/inputnumber';
 import Dropdown from 'primevue/dropdown';
 import Calendar from 'primevue/calendar';
 import Textarea from 'primevue/textarea';
+import Checkbox from 'primevue/checkbox';
+import RadioButton from 'primevue/radiobutton';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import AutoComplete from 'primevue/autocomplete';
 import axios from 'axios';
 import { usePage } from '@inertiajs/vue3';
 import FormField from '@/Components/FormField.vue';
+import LoadingSpinner from '@/Components/LoadingSpinner.vue';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
+import DeliveryLocationPicker from '@/Components/DeliveryLocationPicker.vue';
 
 const page = usePage();
 
@@ -43,24 +48,63 @@ const form = useForm({
     due_date: null,
     items: [],
     discount_amount: 0,
-    tax_rate: 18,
-    notes: '',
+    tax_rate: 19,
     payment_method: null,
-    payment_amount: 0,
-    payment_reference: '',
+    requires_delivery: false,
+    delivery_address_source: 'registered',
+    delivery_address: '',
+    delivery_latitude: null,
+    delivery_longitude: null,
+    delivery_location_confirmed: false,
+    delivery_time: '',
 });
 
 const productSearch = ref('');
 const productSuggestions = ref([]);
 const selectedProduct = ref(null);
+const selectedCustomer = computed(() => (
+    props.customers?.find((customer) => customer.id === form.customer_id) || null
+));
 const quantity = ref(1);
 const unitPrice = ref(0);
-const discountPercentage = ref(0);
+const lineDiscountAmount = ref(0);
+
+const unitDetails = {
+    unidad: { singular: 'unidad', plural: 'unidades', abbreviation: 'un.', fractional: false },
+    kg: { singular: 'kg', plural: 'kg', abbreviation: 'kg', fractional: true },
+    litro: { singular: 'litro', plural: 'litros', abbreviation: 'L', fractional: true },
+    metro: { singular: 'metro', plural: 'metros', abbreviation: 'm', fractional: true },
+    caja: { singular: 'caja', plural: 'cajas', abbreviation: 'cajas', fractional: false },
+    paquete: { singular: 'paquete', plural: 'paquetes', abbreviation: 'paq.', fractional: false },
+};
+
+const getUnitDetails = (unit = 'unidad') => unitDetails[unit] ?? {
+    singular: unit,
+    plural: unit,
+    abbreviation: unit,
+    fractional: true,
+};
+
+const selectedUnitDetails = computed(() => getUnitDetails(selectedProduct.value?.unit));
+const quantityLabel = computed(() => `Cantidad (${selectedUnitDetails.value.plural})`);
+const quantityStep = computed(() => selectedUnitDetails.value.fractional ? 0.01 : 1);
+const quantityMin = computed(() => selectedUnitDetails.value.fractional ? 0.01 : 1);
+const quantityMaxFractionDigits = computed(() => selectedUnitDetails.value.fractional ? 2 : 0);
+
+const formatQuantity = (value, unit = 'unidad') => {
+    const details = getUnitDetails(unit);
+    const formattedValue = new Intl.NumberFormat('es-CL', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: details.fractional ? 2 : 0,
+    }).format(Number(value) || 0);
+
+    return `${formattedValue} ${details.abbreviation}`;
+};
 
 const documentTypes = [
     { label: 'Factura', value: 'factura' },
     { label: 'Boleta de Venta', value: 'boleta' },
-    { label: 'Nota de Venta', value: 'nota_venta' },
+    { label: 'Orden de Compra', value: 'nota_venta' },
 ];
 
 const paymentMethods = [
@@ -70,6 +114,33 @@ const paymentMethods = [
     { label: 'Cheque', value: 'cheque' },
     { label: 'Otro', value: 'otro' },
 ];
+
+watch(
+    [
+        () => form.customer_id,
+        () => form.requires_delivery,
+        () => form.delivery_address_source,
+    ],
+    () => {
+        if (!form.requires_delivery) {
+            form.delivery_address = '';
+            form.delivery_latitude = null;
+            form.delivery_longitude = null;
+            form.delivery_location_confirmed = false;
+            form.delivery_time = '';
+            return;
+        }
+
+        if (form.delivery_address_source === 'registered') {
+            if (selectedCustomer.value?.address) {
+                form.delivery_address = selectedCustomer.value.address;
+            } else {
+                form.delivery_address_source = 'manual';
+                form.delivery_address = '';
+            }
+        }
+    },
+);
 
 // Búsqueda de productos
 const searchProducts = (event) => {
@@ -94,6 +165,7 @@ const searchProducts = (event) => {
 const onProductSelect = (event) => {
     selectedProduct.value = event.value;
     unitPrice.value = event.value.sale_price;
+    quantity.value = 1;
 };
 
 const addItem = () => {
@@ -106,19 +178,26 @@ const addItem = () => {
     // 2. Cálculos de precios (Asegúrate de usar los nombres de tu objeto: sale_price)
     const price = unitPrice.value || 0;
     const qty = quantity.value || 0;
-    const discPercent = discountPercentage.value || 0;
+    const discountAmount = lineDiscountAmount.value || 0;
+    const grossAmount = price * qty;
     
-    const discountAmount = price * qty * (discPercent / 100);
-    const subtotalValue = (price * qty) - discountAmount;
+    if (discountAmount > grossAmount) {
+        alert('El descuento no puede superar el valor del producto');
+        return;
+    }
+
+    const subtotalValue = grossAmount - discountAmount;
 
     // 3. Creamos el nuevo item con los nombres que espera tu <DataTable>
     const newItem = {
         product_id: selectedProduct.value.id,
         product_name: selectedProduct.value.name,
         product_sku: selectedProduct.value.sku,
+        main_image_url: selectedProduct.value.main_image_url,
+        unit: selectedProduct.value.unit || 'unidad',
         quantity: qty,
         unit_price: price,
-        discount_percentage: discPercent,
+        discount_percentage: 0,
         discount_amount: discountAmount,
         subtotal: subtotalValue,
     };
@@ -130,7 +209,7 @@ const addItem = () => {
     selectedProduct.value = null;
     quantity.value = 1;
     unitPrice.value = 0;
-    discountPercentage.value = 0;
+    lineDiscountAmount.value = 0;
 };
 
 const removeItem = (index) => {
@@ -168,6 +247,23 @@ const submit = () => {
         return;
     }
 
+    if (form.requires_delivery && !form.delivery_address.trim()) {
+        alert("Debe indicar la dirección de despacho");
+        return;
+    }
+
+    if (
+        form.requires_delivery
+        && (
+            form.delivery_latitude === null
+            || form.delivery_longitude === null
+            || !form.delivery_location_confirmed
+        )
+    ) {
+        alert("Debe marcar la ubicación exacta del despacho en el mapa");
+        return;
+    }
+
     form.transform((data) => {
         // Esta función extrae los números exactos que el usuario ve en el input
         const forceExactDate = (dateValue) => {
@@ -183,10 +279,15 @@ const submit = () => {
             return `${year}-${month}-${day}`; // Retorna "2026-01-14" exacto
         };
 
+        const { delivery_address_source, delivery_location_confirmed, ...payload } = data;
+
         return {
-            ...data,
+            ...payload,
             sale_date: forceExactDate(data.sale_date),
             due_date: forceExactDate(data.due_date),
+            payment_amount: data.payment_method ? total.value : 0,
+            payment_reference: null,
+            notes: null,
         };
     }).post(route('sales.store'), {
         preserveScroll: true,
@@ -281,24 +382,58 @@ const submit = () => {
                                         appendTo="body" 
                                     >
                                         <template #option="slotProps">
-                                            <div class="flex flex-col">
-                                                <span class="font-bold">{{ slotProps.option.name }}</span>
-                                                <span class="text-xs opacity-60">SKU: {{ slotProps.option.sku }}</span>
-                                            </div>
+                                            <ProductIdentity
+                                                :image-url="slotProps.option.main_image_url"
+                                                :name="slotProps.option.name"
+                                                :sku="slotProps.option.sku"
+                                            />
                                         </template>
                                     </AutoComplete>
+                                    <div
+                                        v-if="selectedProduct"
+                                        class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-800/70"
+                                    >
+                                        <ProductIdentity
+                                            :image-url="selectedProduct.main_image_url"
+                                            :name="selectedProduct.name"
+                                            :sku="selectedProduct.sku"
+                                            size="sm"
+                                        />
+                                        <div class="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                            Venta por {{ selectedUnitDetails.singular }}
+                                        </div>
+                                    </div>
                                 </FormField>
 
-                                <FormField label="Cantidad" class="md:col-span-2">
-                                    <InputNumber v-model="quantity" :min="0.01" :minFractionDigits="2" class="w-full"></InputNumber>
+                                <FormField
+                                    :label="quantityLabel"
+                                    class="md:col-span-2"
+                                    :helpText="selectedProduct ? `Ingrese la cantidad en ${selectedUnitDetails.plural}` : 'Seleccione un producto para ver su unidad de venta'"
+                                >
+                                    <InputNumber
+                                        v-model="quantity"
+                                        :min="quantityMin"
+                                        :step="quantityStep"
+                                        :minFractionDigits="0"
+                                        :maxFractionDigits="quantityMaxFractionDigits"
+                                        class="w-full"
+                                    />
                                 </FormField>
 
                                 <FormField label="Precio Unit." class="md:col-span-2" helpText="Precio de venta actual">
                                     <InputNumber v-model="unitPrice" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
                                 </FormField>
 
-                                <FormField label="Desc. %" class="md:col-span-2">
-                                    <InputNumber v-model="discountPercentage" suffix="%" :min="0" :max="100" class="w-full"></InputNumber>
+                                <FormField label="Descuento" class="md:col-span-2" helpText="Monto fijo por producto">
+                                    <InputNumber
+                                        v-model="lineDiscountAmount"
+                                        mode="currency"
+                                        currency="CLP"
+                                        locale="es-CL"
+                                        :min="0"
+                                        :max="unitPrice * quantity"
+                                        class="w-full"
+                                    />
                                 </FormField>
 
                                 <div class="md:col-span-2">
@@ -316,16 +451,31 @@ const submit = () => {
 
                             <div class="border-t dark:border-gray-700 pt-4">
                                 <DataTable :value="form.items" responsiveLayout="scroll" class="p-datatable-sm">
-                                    <Column field="product_name" header="Producto"></Column>
-                                    <Column field="product_sku" header="SKU"></Column>
+                                    <Column field="product_name" header="Producto">
+                                        <template #body="{ data }">
+                                            <ProductIdentity
+                                                :image-url="data.main_image_url"
+                                                :name="data.product_name"
+                                                :sku="data.product_sku"
+                                                size="sm"
+                                            />
+                                        </template>
+                                    </Column>
                                     <Column field="quantity" header="Cant.">
                                         <template #body="slotProps">
-                                            {{ slotProps.data.quantity.toFixed(2) }}
+                                            {{ formatQuantity(slotProps.data.quantity, slotProps.data.unit) }}
                                         </template>
                                     </Column>
                                     <Column field="unit_price" header="Precio">
                                         <template #body="slotProps">
                                             {{ formatCurrency(slotProps.data.unit_price) }}
+                                        </template>
+                                    </Column>
+                                    <Column field="discount_amount" header="Descuento">
+                                        <template #body="slotProps">
+                                            <span :class="slotProps.data.discount_amount > 0 ? 'text-red-600' : 'text-gray-400'">
+                                                {{ slotProps.data.discount_amount > 0 ? `-${formatCurrency(slotProps.data.discount_amount)}` : '—' }}
+                                            </span>
                                         </template>
                                     </Column>
                                     <Column field="subtotal" header="Subtotal">
@@ -355,53 +505,147 @@ const submit = () => {
                         </template>
                      </Card>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <Card>
-                            <template #title><h3 class="text-md font-semibold dark:text-white">Pago y Notas</h3></template>
-                            <template #content class="space-y-4">
-                                <FormField label="Método de Pago">
-                                    <Dropdown v-model="form.payment_method" :options="paymentMethods" optionLabel="label" optionValue="value" class="w-full"></Dropdown>
-                                </FormField>
-                                <div class="grid grid-cols-2 gap-4 mt-4">
-                                    <FormField label="Monto inicial">
-                                        <InputNumber v-model="form.payment_amount" mode="currency" currency="CLP" locale="es-CL" class="w-full"></InputNumber>
-                                    </FormField>
-                                    <FormField label="Referencia Pago">
-                                        <InputText v-model="form.payment_reference" placeholder="N° Op." class="w-full"></InputText>
-                                    </FormField>
-                                </div>
-                                <div class="mt-4">
-                                    <FormField label="Notas adicionales">
-                                        <Textarea v-model="form.notes" rows="3" class="w-full"></Textarea>
-                                    </FormField>
-                                </div>
-                            </template>
-                        </Card>
-
-                        <Card>
-                            <template #title><h3 class="text-md font-semibold dark:text-white">Resumen de Venta</h3></template>
-                            <template #content>
-                                <div class="space-y-4">
-                                    <div class="flex justify-between">
+                    <Card class="mb-6 overflow-hidden">
+                        <template #title><h3 class="text-md font-semibold dark:text-white">Resumen de Venta</h3></template>
+                        <template #content>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                <div class="space-y-4 min-w-0">
+                                    <div class="flex justify-between gap-4">
                                         <span>Subtotal</span>
                                         <span class="font-bold">{{ formatCurrency(subtotal) }}</span>
                                     </div>
-                                    <div class="flex justify-between items-center">
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_12rem] gap-3 items-center">
                                         <span>Descuento General</span>
-                                        <InputNumber v-model="form.discount_amount" mode="currency" currency="CLP" locale="es-CL" class="w-40"></InputNumber>
+                                        <InputNumber
+                                            v-model="form.discount_amount"
+                                            mode="currency"
+                                            currency="CLP"
+                                            locale="es-CL"
+                                            class="w-full min-w-0"
+                                            inputClass="w-full"
+                                        />
                                     </div>
-                                    <div class="flex justify-between items-center">
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_8rem] gap-3 items-center">
                                         <span>Impuesto (%)</span>
-                                        <InputNumber v-model="form.tax_rate" suffix="%" class="w-24"></InputNumber>
+                                        <InputNumber
+                                            v-model="form.tax_rate"
+                                            suffix="%"
+                                            :min="0"
+                                            :max="100"
+                                            class="w-full min-w-0"
+                                            inputClass="w-full"
+                                        />
                                     </div>
+
+                                    <FormField label="Método de Pago" :error="form.errors.payment_method">
+                                        <Dropdown
+                                            v-model="form.payment_method"
+                                            :options="paymentMethods"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            placeholder="Sin pago / Venta a crédito"
+                                            showClear
+                                            class="w-full"
+                                        />
+                                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                            Al seleccionar un método se registrará el total como pagado.
+                                        </p>
+                                    </FormField>
+
                                     <div class="flex justify-between text-xl font-bold pt-4 border-t dark:border-gray-700">
                                         <span>TOTAL</span>
                                         <span class="text-blue-600 dark:text-blue-400">{{ formatCurrency(total) }}</span>
                                     </div>
                                 </div>
-                            </template>
-                        </Card>
-                    </div>
+
+                                <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800/50">
+                                    <div class="flex items-center gap-3">
+                                        <Checkbox
+                                            v-model="form.requires_delivery"
+                                            inputId="requires_delivery"
+                                            :binary="true"
+                                        />
+                                        <label for="requires_delivery" class="font-semibold cursor-pointer dark:text-white">
+                                            Despacho a domicilio
+                                        </label>
+                                    </div>
+
+                                    <p v-if="!form.requires_delivery" class="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                                        Entrega directa en el local.
+                                    </p>
+
+                                    <div v-else class="mt-5 space-y-4">
+                                        <div class="space-y-3">
+                                            <div class="flex items-start gap-2">
+                                                <RadioButton
+                                                    v-model="form.delivery_address_source"
+                                                    inputId="registered_address"
+                                                    value="registered"
+                                                    :disabled="!selectedCustomer?.address"
+                                                />
+                                                <label for="registered_address" class="cursor-pointer">
+                                                    <span class="block font-medium dark:text-white">Usar dirección registrada</span>
+                                                    <span class="block text-sm text-slate-500 dark:text-slate-400">
+                                                        {{ selectedCustomer?.address || 'El cliente no tiene dirección registrada' }}
+                                                    </span>
+                                                </label>
+                                            </div>
+
+                                            <div class="flex items-center gap-2">
+                                                <RadioButton
+                                                    v-model="form.delivery_address_source"
+                                                    inputId="manual_address"
+                                                    value="manual"
+                                                />
+                                                <label for="manual_address" class="font-medium cursor-pointer dark:text-white">
+                                                    Ingresar otra dirección
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <FormField label="Dirección de despacho" :required="true" :error="form.errors.delivery_address">
+                                            <Textarea
+                                                v-model="form.delivery_address"
+                                                rows="3"
+                                                class="w-full"
+                                                :readonly="form.delivery_address_source === 'registered'"
+                                                placeholder="Calle, número, comuna y referencias"
+                                                :class="{ 'p-invalid': form.errors.delivery_address }"
+                                            />
+                                        </FormField>
+
+                                        <DeliveryLocationPicker
+                                            :address="form.delivery_address"
+                                            v-model:latitude="form.delivery_latitude"
+                                            v-model:longitude="form.delivery_longitude"
+                                            v-model:confirmed="form.delivery_location_confirmed"
+                                        />
+                                        <p
+                                            v-if="form.errors.delivery_latitude || form.errors.delivery_longitude"
+                                            class="text-sm text-red-600"
+                                        >
+                                            {{ form.errors.delivery_latitude || form.errors.delivery_longitude }}
+                                        </p>
+
+                                        <FormField
+                                            label="Horario preferido de entrega"
+                                            :error="form.errors.delivery_time"
+                                            helpText="Opcional. Indique una hora concreta si el cliente la solicita"
+                                        >
+                                            <InputText
+                                                v-model="form.delivery_time"
+                                                type="time"
+                                                class="w-full"
+                                                :class="{ 'p-invalid': form.errors.delivery_time }"
+                                            />
+                                        </FormField>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </Card>
 
                     <div class="flex justify-end gap-3">
                         <Button label="Guardar Venta" icon="pi pi-check" severity="success" size="large" :loading="form.processing" :disabled="form.items.length === 0" type="submit"></Button>
@@ -416,4 +660,3 @@ const submit = () => {
         />
     </AuthenticatedLayout>
 </template>
-

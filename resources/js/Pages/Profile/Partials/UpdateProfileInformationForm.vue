@@ -4,6 +4,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, onUnmounted, ref } from 'vue';
 
 defineProps({
     mustVerifyEmail: {
@@ -17,8 +18,48 @@ defineProps({
 const user = usePage().props.auth.user;
 
 const form = useForm({
+    _method: 'patch',
     name: user.name,
     email: user.email,
+    avatar: null,
+    remove_avatar: false,
+});
+
+const avatarInput = ref(null);
+const localPreview = ref(null);
+const avatarPreview = computed(() => localPreview.value || (form.remove_avatar ? null : user.avatar_url));
+
+const selectAvatar = (event) => {
+    const [file] = event.target.files;
+    if (!file) return;
+
+    if (localPreview.value) URL.revokeObjectURL(localPreview.value);
+    form.avatar = file;
+    form.remove_avatar = false;
+    localPreview.value = URL.createObjectURL(file);
+};
+
+const removeAvatar = () => {
+    if (localPreview.value) URL.revokeObjectURL(localPreview.value);
+    localPreview.value = null;
+    form.avatar = null;
+    form.remove_avatar = true;
+    if (avatarInput.value) avatarInput.value.value = '';
+};
+
+const updateProfile = () => {
+    form.post(route('profile.update'), {
+        preserveScroll: true,
+        forceFormData: true,
+        onSuccess: () => {
+            form.avatar = null;
+            form.remove_avatar = false;
+        },
+    });
+};
+
+onUnmounted(() => {
+    if (localPreview.value) URL.revokeObjectURL(localPreview.value);
 });
 </script>
 
@@ -35,9 +76,50 @@ const form = useForm({
         </header>
 
         <form
-            @submit.prevent="form.patch(route('profile.update'))"
+            @submit.prevent="updateProfile"
             class="mt-6 space-y-6"
         >
+            <div class="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-950/40">
+                <div class="relative shrink-0">
+                    <img
+                        v-if="avatarPreview"
+                        :src="avatarPreview"
+                        alt="Foto de perfil"
+                        class="h-24 w-24 rounded-2xl object-cover shadow-sm ring-4 ring-white dark:ring-slate-800"
+                    />
+                    <div
+                        v-else
+                        class="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 text-3xl font-extrabold text-white shadow-sm ring-4 ring-white dark:ring-slate-800"
+                    >
+                        {{ user.name?.charAt(0)?.toUpperCase() }}
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 class="font-bold text-slate-950 dark:text-white">Foto de perfil</h3>
+                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        JPG, PNG o WebP de hasta 4 MB. Se mostrará en la navegación y tu perfil.
+                    </p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <label class="btn-secondary cursor-pointer">
+                            <i class="pi pi-camera"></i>
+                            {{ avatarPreview ? 'Cambiar foto' : 'Subir foto' }}
+                            <input
+                                ref="avatarInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                class="sr-only"
+                                @change="selectAvatar"
+                            />
+                        </label>
+                        <button v-if="avatarPreview" type="button" class="btn-secondary text-rose-600" @click="removeAvatar">
+                            <i class="pi pi-trash"></i>
+                            Quitar
+                        </button>
+                    </div>
+                    <InputError class="mt-2" :message="form.errors.avatar" />
+                </div>
+            </div>
+
             <div>
                 <InputLabel for="name" value="Nombre" />
 

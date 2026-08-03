@@ -1,30 +1,25 @@
-import { ref, watch, onMounted } from 'vue';
+import { ref, watch } from 'vue';
 
-const isDark = ref(false);
+function getInitialTheme() {
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') {
+        return savedTheme === 'dark';
+    }
+    // Sin preferencia guardada: usar la del sistema operativo
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+// Estado único compartido por toda la app, aplicado al cargar el módulo
+// (antes del montaje de Vue) para evitar el parpadeo de tema incorrecto.
+const isDark = ref(getInitialTheme());
+document.documentElement.classList.toggle('dark', isDark.value);
+
+watch(isDark, (dark) => {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+});
 
 export function useTheme() {
-    onMounted(() => {
-        // Cargar el tema guardado desde localStorage
-        const savedTheme = localStorage.getItem('theme');
-        if (savedTheme === 'dark') {
-            isDark.value = true;
-            document.documentElement.classList.add('dark');
-        } else {
-            isDark.value = false;
-            document.documentElement.classList.remove('dark');
-        }
-    });
-
-    watch(isDark, (newValue) => {
-        if (newValue) {
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('theme', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            localStorage.setItem('theme', 'light');
-        }
-    });
-
     const toggleTheme = () => {
         isDark.value = !isDark.value;
     };

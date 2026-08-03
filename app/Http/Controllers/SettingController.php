@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\CompanySetting;
 use App\Models\Warehouse;
-use App\Models\Category;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Artisan;
 use Inertia\Inertia;
-use Carbon\Carbon;
+
 /**
  * Controlador para la configuración global del sistema y la empresa.
  * Gestiona parámetros críticos como series de documentos (facturas, boletas),
@@ -24,14 +23,15 @@ class SettingController extends Controller
      * Carga la configuración actual de la empresa, almacenes y categorías.
      * Si no existe una configuración previa, inicializa una con valores por defecto
      * basados en el registro de la empresa del usuario.
+     *
      * @return \Inertia\Response Renderiza la vista Settings/Index.
      */
     public function index()
     {
         $settings = CompanySetting::where('company_id', Auth::user()->company_id)->first();
-        
+
         // Si no existe configuración, crear una por defecto para la empresa
-        if (!$settings) {
+        if (! $settings) {
             $settings = CompanySetting::create([
                 'company_id' => Auth::user()->company_id,
                 'business_name' => Auth::user()->company->name,
@@ -54,9 +54,11 @@ class SettingController extends Controller
             'categories' => $categories,
         ]);
     }
+
     /**
      * Actualiza los parámetros generales de operación del ERP.
-     * @param  \Illuminate\Http\Request  $request Datos de configuración (tasas, series, moneda).
+     *
+     * @param  \Illuminate\Http\Request  $request  Datos de configuración (tasas, series, moneda).
      * @return \Illuminate\Http\RedirectResponse
      */
     public function update(Request $request)
@@ -77,6 +79,7 @@ class SettingController extends Controller
             'default_currency' => 'required|string|max:3',
             'exchange_rate' => 'required|numeric|min:0',
             'payment_methods' => 'nullable|array',
+            'cashier_commission_rate' => 'required|numeric|min:0|max:100',
             'low_stock_alert' => 'boolean',
             'low_stock_threshold' => 'integer|min:0',
             'allow_negative_stock' => 'boolean',
@@ -86,7 +89,7 @@ class SettingController extends Controller
 
         $settings = CompanySetting::where('company_id', Auth::user()->company_id)->first();
 
-        if (!$settings) {
+        if (! $settings) {
             $validated['company_id'] = Auth::user()->company_id;
             CompanySetting::create($validated);
         } else {
@@ -95,10 +98,12 @@ class SettingController extends Controller
 
         return redirect()->back()->with('success', 'Configuración actualizada correctamente');
     }
+
     /**
      * Gestiona la carga y reemplazo del logotipo institucional de la empresa.
      * Elimina el archivo anterior del almacenamiento local para optimizar espacio.
-     * @param  \Illuminate\Http\Request  $request Archivo de imagen validado.
+     *
+     * @param  \Illuminate\Http\Request  $request  Archivo de imagen validado.
      * @return \Illuminate\Http\RedirectResponse
      */
     public function uploadLogo(Request $request)
@@ -123,9 +128,11 @@ class SettingController extends Controller
 
         return redirect()->back()->with('error', 'Error al subir el logo');
     }
+
     /**
      * Actualiza el tipo de cambio de la moneda base en tiempo real.
-     * @param  \Illuminate\Http\Request  $request Valor numérico del cambio.
+     *
+     * @param  \Illuminate\Http\Request  $request  Valor numérico del cambio.
      * @return \Illuminate\Http\RedirectResponse
      */
     public function updateExchangeRate(Request $request)
@@ -139,19 +146,22 @@ class SettingController extends Controller
 
         return redirect()->back()->with('success', 'Tipo de cambio actualizado correctamente');
     }
+
     /**
      * Ejecuta un volcado de la base de datos (mysqldump) y lo almacena localmente.
      * Registra la fecha y hora del último respaldo exitoso en la configuración.
+     *
      * @return \Illuminate\Http\RedirectResponse Resultado de la ejecución del comando.
+     *
      * @throws \Exception Si ocurre un error en la ejecución del comando del sistema.
      */
     public function createBackup()
     {
         try {
-            $filename = 'backup_' . Carbon::now()->format('Y_m_d_His') . '.sql';
+            $filename = 'backup_'.Carbon::now()->format('Y_m_d_His').'.sql';
             $path = storage_path('app/backups');
 
-            if (!file_exists($path)) {
+            if (! file_exists($path)) {
                 mkdir($path, 0755, true);
             }
 
@@ -176,20 +186,22 @@ class SettingController extends Controller
             $settings = CompanySetting::where('company_id', Auth::user()->company_id)->first();
             $settings->update(['last_backup_at' => now()]);
 
-            return redirect()->back()->with('success', 'Backup creado correctamente: ' . $filename);
+            return redirect()->back()->with('success', 'Backup creado correctamente: '.$filename);
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error al crear backup: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error al crear backup: '.$e->getMessage());
         }
     }
+
     /**
      * Lista todos los archivos de respaldo disponibles en el servidor.
+     *
      * @return \Illuminate\Http\JsonResponse Colección de archivos con tamaño y fecha.
      */
     public function listBackups()
     {
         $path = storage_path('app/backups');
-        
-        if (!file_exists($path)) {
+
+        if (! file_exists($path)) {
             return response()->json(['backups' => []]);
         }
 
@@ -197,7 +209,7 @@ class SettingController extends Controller
         $backups = [];
 
         foreach ($files as $file) {
-            $filePath = $path . '/' . $file;
+            $filePath = $path.'/'.$file;
             $backups[] = [
                 'name' => $file,
                 'size' => filesize($filePath),
@@ -207,16 +219,18 @@ class SettingController extends Controller
 
         return response()->json(['backups' => $backups]);
     }
+
     /**
      * Permite la descarga de un archivo de respaldo específico.
-     * @param  string  $filename Nombre del archivo .sql solicitado.
+     *
+     * @param  string  $filename  Nombre del archivo .sql solicitado.
      * @return \Symfony\Component\HttpFoundation\BinaryFileResponse| \Illuminate\Http\RedirectResponse
      */
     public function downloadBackup($filename)
     {
-        $path = storage_path('app/backups/' . $filename);
+        $path = storage_path('app/backups/'.$filename);
 
-        if (!file_exists($path)) {
+        if (! file_exists($path)) {
             return redirect()->back()->with('error', 'Backup no encontrado');
         }
 

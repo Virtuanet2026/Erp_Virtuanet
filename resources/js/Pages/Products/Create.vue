@@ -1,6 +1,5 @@
 <script setup>
-import { ref } from 'vue';
-import { Form, Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
@@ -11,6 +10,7 @@ import Checkbox from 'primevue/checkbox';
 import Button from 'primevue/button';
 import FormField from '@/Components/FormField.vue';
 import LoadingSpinner from '@/Components/LoadingSpinner.vue';
+import ProductImageField from '@/Components/ProductImageField.vue';
 
 const props = defineProps({
     categories: Array,
@@ -32,13 +32,14 @@ const form = useForm({
     track_stock: true,
     is_active: true,
     initial_stock: {},
+    image: null,
 });
 
 const unitOptions = [
-    { label: 'Unidad', value: 'unidad' },
-    { label: 'Kilogramo', value: 'kg' },
-    { label: 'Litro', value: 'litro' },
-    { label: 'Metro', value: 'metro' },
+    { label: 'Unidad (un.) — sandías, lechugas, etc.', value: 'unidad' },
+    { label: 'Kilogramo (kg) — papa, fruta a granel, etc.', value: 'kg' },
+    { label: 'Litro (L)', value: 'litro' },
+    { label: 'Metro (m)', value: 'metro' },
     { label: 'Caja', value: 'caja' },
     { label: 'Paquete', value: 'paquete' },
 ];
@@ -51,6 +52,7 @@ props.warehouses.forEach(warehouse => {
 const submit = () => {
     form.post(route('products.store'), {
         preserveScroll: true,
+        forceFormData: true,
     });
 };
 </script>
@@ -74,6 +76,15 @@ const submit = () => {
             <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
                 <form @submit.prevent="submit">
                     <div class="space-y-6">
+                        <Card>
+                            <template #content>
+                                <ProductImageField
+                                    :error="form.errors.image"
+                                    @update:file="form.image = $event"
+                                />
+                            </template>
+                        </Card>
+
                         <!-- Información General -->
                         <Card>
                             <template #title>
@@ -227,7 +238,7 @@ const submit = () => {
                                             label="Unidad de Medida" 
                                             :required="true" 
                                             :error="form.errors.unit"
-                                            helpText="Unidad en la que se maneja el producto (ej: kg, litro, unidad)">                                                                                       
+                                            helpText="Define cómo se venderá y cómo se mostrará la cantidad en las ventas">
                                             <Dropdown
                                                 v-model="form.unit"
                                                 :options="unitOptions"

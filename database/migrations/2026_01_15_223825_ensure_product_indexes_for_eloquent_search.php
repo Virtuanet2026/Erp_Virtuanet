@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -12,8 +11,8 @@ return new class extends Migration
        
         if (Schema::hasTable('products')) {
 
-            $indexes = collect(DB::select('SHOW INDEX FROM products'))
-                ->pluck('Key_name')
+            $indexes = collect(Schema::getIndexes('products'))
+                ->pluck('name')
                 ->unique()
                 ->toArray();
 
@@ -48,8 +47,8 @@ return new class extends Migration
         
         if (Schema::hasTable('product_stocks')) {
 
-            $stockIndexes = collect(DB::select('SHOW INDEX FROM product_stocks'))
-                ->pluck('Key_name')
+            $stockIndexes = collect(Schema::getIndexes('product_stocks'))
+                ->pluck('name')
                 ->unique()
                 ->toArray();
 

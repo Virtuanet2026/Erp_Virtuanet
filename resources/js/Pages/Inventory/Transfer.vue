@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from 'primevue/card';
@@ -8,6 +8,7 @@ import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import Button from 'primevue/button';
 import LoadingSpinner from '@/Components/LoadingSpinner.vue';
+import ProductIdentity from '@/Components/ProductIdentity.vue';
 
 const props = defineProps({
     products: Array,
@@ -22,6 +23,10 @@ const form = useForm({
     reference: '',
     notes: '',
 });
+
+const selectedProduct = computed(() => (
+    props.products.find((product) => product.id === form.product_id) || null
+));
 
 const submit = () => {
     form.post(route('inventory.transfer.store'), {
@@ -68,7 +73,26 @@ const submit = () => {
                                         filter
                                         class="w-full"
                                         :class="{ 'border-red-500': form.errors.product_id }"
-                                    />
+                                    >
+                                        <template #value>
+                                            <ProductIdentity
+                                                v-if="selectedProduct"
+                                                :image-url="selectedProduct.main_image_url"
+                                                :name="selectedProduct.name"
+                                                :sku="selectedProduct.sku"
+                                                size="sm"
+                                            />
+                                            <span v-else class="text-slate-500">Seleccionar producto</span>
+                                        </template>
+                                        <template #option="{ option }">
+                                            <ProductIdentity
+                                                :image-url="option.main_image_url"
+                                                :name="option.name"
+                                                :sku="option.sku"
+                                                size="sm"
+                                            />
+                                        </template>
+                                    </Dropdown>
                                     <span v-if="form.errors.product_id" class="text-red-500 text-sm">{{ form.errors.product_id }}</span>
                                 </div>
 

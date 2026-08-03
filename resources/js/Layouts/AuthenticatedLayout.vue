@@ -6,13 +6,16 @@ import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import NotificationCenter from '@/Components/NotificationCenter.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useTheme } from '@/composables/useTheme';
 
 const showingNavigationDropdown = ref(false);
 const { isDark, toggleTheme } = useTheme();
+
+const page = usePage();
+const can = (permission) => page.props.auth.permissions?.includes(permission) ?? false;
 </script>
 
 <template>
@@ -21,29 +24,41 @@ const { isDark, toggleTheme } = useTheme();
         <Toast position="top-right" />
         <ConfirmDialog />
 
-        <div class="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
-            <nav class="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm">
+        <div class="min-h-screen bg-slate-50 transition-colors duration-200 dark:bg-slate-950">
+            <nav class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/90">
                 <!-- Primary Navigation Menu -->
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div class="flex h-16 justify-between">
-                        <div class="flex">
+                <div class="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
+                    <div class="flex h-[4.5rem] justify-between gap-4">
+                        <div class="flex min-w-0 items-center">
                             <!-- Logo -->
                             <div class="flex shrink-0 items-center">
-                                <Link :href="route('dashboard')">
+                                <Link :href="route('dashboard')" class="flex items-center gap-3 rounded-xl">
                                     <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200"
+                                        class="block h-11 w-11 object-contain drop-shadow-sm"
                                     />
+                                    <div class="hidden 2xl:block">
+                                        <p class="text-sm font-extrabold leading-none tracking-tight text-slate-950 dark:text-white">Fresh Market</p>
+                                        <p class="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Gestión ERP</p>
+                                    </div>
                                 </Link>
                             </div>
 
                             <!-- Navigation Links -->
-                            <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                            <div class="ms-5 hidden items-center gap-1 xl:flex 2xl:ms-8">
                                 <NavLink :href="route('dashboard')" :active="route().current('dashboard')">
                                     Dashboard
                                 </NavLink>
 
                                 <NavLink :href="route('customers.index')" :active="route().current('customers.*')">
                                     Clientes
+                                </NavLink>
+
+                                <NavLink
+                                    v-if="can('collections.view')"
+                                    :href="route('collections.index')"
+                                    :active="route().current('collections.*')"
+                                >
+                                    Cobranza
                                 </NavLink>
 
                                 <NavLink :href="route('products.index')" :active="route().current('products.*')">
@@ -59,6 +74,14 @@ const { isDark, toggleTheme } = useTheme();
                                     :active="route().current('sales.*') || route().current('quotations.*')"
                                 >
                                     Ventas
+                                </NavLink>
+
+                                <NavLink
+                                    v-if="can('cash_closures.view')"
+                                    :href="route('cash-closures.index')"
+                                    :active="route().current('cash-closures.*')"
+                                >
+                                    Caja
                                 </NavLink>
 
                                 <NavLink
@@ -79,7 +102,7 @@ const { isDark, toggleTheme } = useTheme();
                                 </NavLink>
 
                                 <NavLink
-                                    v-if="$page.props.auth.user"
+                                    v-if="can('users.view')"
                                     :href="route('users.index')"
                                     :active="route().current('users.*')"
                                 >
@@ -89,19 +112,19 @@ const { isDark, toggleTheme } = useTheme();
                         </div>
 
                         <!-- Right Section -->
-                        <div class="hidden sm:ms-6 sm:flex sm:items-center gap-3">
+                        <div class="hidden shrink-0 items-center gap-2 xl:flex">
                             <!-- Notification Center -->
                             <NotificationCenter />
                             
                             <!-- Theme Toggle -->
                             <button
                                 @click="toggleTheme"
-                                class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                                class="grid h-10 w-10 place-items-center rounded-xl border border-transparent text-slate-500 transition hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
                                 title="Cambiar tema"
                             >
                                 <svg
                                     v-if="!isDark"
-                                    class="w-5 h-5 text-gray-600"
+                                    class="h-5 w-5"
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"
@@ -117,7 +140,7 @@ const { isDark, toggleTheme } = useTheme();
 
                                 <svg
                                     v-else
-                                    class="w-5 h-5 text-yellow-400"
+                                    class="h-5 w-5 text-amber-400"
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"
@@ -139,12 +162,19 @@ const { isDark, toggleTheme } = useTheme();
                                 <template #trigger>
                                     <button
                                         type="button"
-                                        class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-medium
-                                               text-gray-500 hover:text-gray-700 dark:bg-gray-800 dark:text-gray-400
-                                               dark:hover:text-gray-300"
+                                        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >
-                                        {{ $page.props.auth.user.name }}
-                                        <svg class="ms-2 h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                        <img
+                                            v-if="$page.props.auth.user.avatar_url"
+                                            :src="$page.props.auth.user.avatar_url"
+                                            alt=""
+                                            class="h-8 w-8 rounded-lg object-cover"
+                                        />
+                                        <span v-else class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue-600 to-blue-700 text-xs font-bold text-white">
+                                            {{ $page.props.auth.user.name?.charAt(0)?.toUpperCase() }}
+                                        </span>
+                                        <span class="max-w-32 truncate">{{ $page.props.auth.user.name }}</span>
+                                        <svg class="h-4 w-4 text-slate-400" viewBox="0 0 20 20" fill="currentColor">
                                             <path
                                                 fill-rule="evenodd"
                                                 d="M5.293 7.293a1 1 0 011.414 0L10 10.586
@@ -167,11 +197,10 @@ const { isDark, toggleTheme } = useTheme();
                         </div>
 
                         <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
+                        <div class="-me-2 flex items-center xl:hidden">
                             <button
                                 @click="showingNavigationDropdown = !showingNavigationDropdown"
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400
-                                       hover:bg-gray-100 hover:text-gray-500 focus:outline-none"
+                                class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
                             >
                                 <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                                     <path
@@ -193,20 +222,110 @@ const { isDark, toggleTheme } = useTheme();
                         </div>
                     </div>
                 </div>
+
+                <!-- Responsive Navigation Menu -->
+                <div
+                    :class="{ block: showingNavigationDropdown, hidden: !showingNavigationDropdown }"
+                    class="border-t border-slate-200/80 bg-white px-4 py-3 shadow-lg xl:hidden dark:border-slate-800 dark:bg-slate-950"
+                >
+                    <div class="grid gap-1 pb-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <ResponsiveNavLink :href="route('dashboard')" :active="route().current('dashboard')">
+                            Dashboard
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('customers.index')" :active="route().current('customers.*')">
+                            Clientes
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            v-if="can('collections.view')"
+                            :href="route('collections.index')"
+                            :active="route().current('collections.*')"
+                        >
+                            Cobranza
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('products.index')" :active="route().current('products.*')">
+                            Productos
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('inventory.movements')" :active="route().current('inventory.*')">
+                            Inventario
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            :href="route('sales.index')"
+                            :active="route().current('sales.*') || route().current('quotations.*')"
+                        >
+                            Ventas
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            v-if="can('cash_closures.view')"
+                            :href="route('cash-closures.index')"
+                            :active="route().current('cash-closures.*')"
+                        >
+                            Cierre de caja
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            :href="route('suppliers.index')"
+                            :active="
+                                route().current('suppliers.*') ||
+                                route().current('purchase-orders.*') ||
+                                route().current('receptions.*') ||
+                                route().current('expenses.*') ||
+                                route().current('accounts-payable.*')
+                            "
+                        >
+                            Compras
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('reports.index')" :active="route().current('reports.*')">
+                            Reportes
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            v-if="can('users.view')"
+                            :href="route('users.index')"
+                            :active="route().current('users.*')"
+                        >
+                            Usuarios
+                        </ResponsiveNavLink>
+                    </div>
+
+                    <!-- Responsive Settings Options -->
+                    <div class="border-t border-slate-200 pb-1 pt-4 dark:border-slate-800">
+                        <div class="px-4">
+                            <div class="text-base font-semibold text-slate-900 dark:text-white">
+                                {{ $page.props.auth.user.name }}
+                            </div>
+                            <div class="text-sm text-slate-500 dark:text-slate-400">
+                                {{ $page.props.auth.user.email }}
+                            </div>
+                        </div>
+
+                        <div class="mt-3 grid gap-1 sm:grid-cols-2">
+                            <ResponsiveNavLink :href="route('profile.edit')">Mi Perfil</ResponsiveNavLink>
+                            <ResponsiveNavLink :href="route('settings.index')">Configuración</ResponsiveNavLink>
+                            <button
+                                type="button"
+                                class="block w-full rounded-xl px-4 py-3 text-start text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                                @click="toggleTheme"
+                            >
+                                {{ isDark ? 'Tema claro' : 'Tema oscuro' }}
+                            </button>
+                            <ResponsiveNavLink :href="route('logout')" method="post" as="button">
+                                Cerrar Sesión
+                            </ResponsiveNavLink>
+                        </div>
+                    </div>
+                </div>
             </nav>
 
             <!-- Page Heading -->
             <header
                 v-if="$slots.header"
-                class="bg-white dark:bg-gray-800 shadow transition-colors duration-200"
+                class="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900"
             >
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                <div class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
                     <slot name="header" />
                 </div>
             </header>
 
             <!-- Page Content -->
-            <main>
+            <main class="app-backdrop min-h-[calc(100vh-4.5rem)]">
                 <slot />
             </main>
         </div>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -57,5 +58,15 @@ class Warehouse extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);
+    }
+
+    protected static function booted(): void
+    {
+        $forgetWarehouses = function (Warehouse $warehouse): void {
+            Cache::forget('company:'.($warehouse->company_id ?? 'global').':warehouses');
+        };
+
+        static::saved($forgetWarehouses);
+        static::deleted($forgetWarehouses);
     }
 }
