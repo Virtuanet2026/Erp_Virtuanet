@@ -24,26 +24,44 @@ class CashClosureController extends Controller
         $companyId = Auth::user()->company_id;
         $canManage = $this->canManage();
         $date = Carbon::parse($request->input('date', now()->toDateString()))->startOfDay();
-        $targetUserId = $canManage
-            ? (int) $request->input('user_id', Auth::id())
-            : Auth::id();
-
-        $cashier = User::query()
+        $cashiers = User::query()
             ->where('company_id', $companyId)
-            ->whereKey($targetUserId)
-            ->firstOrFail();
+            ->where('is_active', true)
+            ->role('Cajera')
+            ->select('id', 'name', 'email', 'avatar')
+            ->orderBy('name')
+            ->get();
+
+        if (! $canManage) {
+            abort_unless(Auth::user()->hasRole('Cajera'), 403);
+        }
+
+        $requestedUserId = $request->integer('user_id');
+        $targetUserId = $canManage
+            ? $cashiers->firstWhere('id', $requestedUserId)?->id ?? $cashiers->first()?->id
+            : Auth::id();
+        $cashier = $targetUserId
+            ? User::query()
+                ->where('company_id', $companyId)
+                ->role('Cajera')
+                ->find($targetUserId)
+            : null;
 
         $commissionRate = $this->commissionRate($companyId);
-        $closure = DailyCashClosure::query()
-            ->with(['cashier:id,name,email', 'closedBy:id,name'])
-            ->where('company_id', $companyId)
-            ->where('user_id', $targetUserId)
-            ->whereDate('closure_date', $date)
-            ->first();
+        $closure = $targetUserId
+            ? DailyCashClosure::query()
+                ->with(['cashier:id,name,email', 'closedBy:id,name'])
+                ->where('company_id', $companyId)
+                ->where('user_id', $targetUserId)
+                ->whereDate('closure_date', $date)
+                ->first()
+            : null;
 
-        $summary = $closure
-            ? $this->summaryFromClosure($closure)
-            : $this->service->summarize($companyId, $targetUserId, $date, $commissionRate);
+        $summary = $targetUserId
+            ? ($closure
+                ? $this->summaryFromClosure($closure)
+                : $this->service->summarize($companyId, $targetUserId, $date, $commissionRate))
+            : $this->emptySummary($commissionRate);
 
         $history = DailyCashClosure::query()
             ->with('cashier:id,name,email')
@@ -58,21 +76,24 @@ class CashClosureController extends Controller
             'summary' => $summary,
             'closure' => $closure,
             'history' => $history,
-            'cashier' => $cashier->only(['id', 'name', 'email', 'avatar_url']),
+            'cashier' => $cashier ? [
+                ...$cashier->only(['id', 'name', 'email', 'avatar_url']),
+                'role_label' => 'Cajera',
+            ] : null,
             'cashiers' => $canManage
-                ? User::query()
-                    ->where('company_id', $companyId)
-                    ->where('is_active', true)
-                    ->select('id', 'name', 'email', 'avatar')
-                    ->orderBy('name')
-                    ->get()
+                ? $cashiers->map(fn (User $user) => [
+                    ...$user->only(['id', 'name', 'email', 'avatar_url']),
+                    'role_label' => 'Cajera',
+                ])->values()
                 : [],
             'filters' => [
                 'date' => $date->toDateString(),
                 'user_id' => $targetUserId,
             ],
             'canManage' => $canManage,
-            'canClose' => $targetUserId === Auth::id()
+            'canClose' => $cashier
+                && Auth::user()->hasRole('Cajera')
+                && $targetUserId === Auth::id()
                 && ! $closure
                 && $date->lte(today())
                 && $summary['sales_count'] > 0
@@ -83,6 +104,7 @@ class CashClosureController extends Controller
     public function store(Request $request)
     {
         abort_unless(Auth::user()->can('cash_closures.create'), 403);
+        abort_unless(Auth::user()->hasRole('Cajera'), 403);
 
         $validated = $request->validate([
             'closure_date' => ['required', 'date', 'before_or_equal:today'],
@@ -280,6 +302,24 @@ class CashClosureController extends Controller
             'commission_rate' => (float) $closure->commission_rate,
             'commission_amount' => (float) $closure->commission_amount,
             'sales_snapshot' => $closure->sales_snapshot,
+        ];
+    }
+
+    private function emptySummary(float $commissionRate): array
+    {
+        return [
+            'sales_count' => 0,
+            'subtotal' => 0,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'total_sales' => 0,
+            'collected_amount' => 0,
+            'pending_amount' => 0,
+            'payment_breakdown' => [],
+            'expected_cash' => 0,
+            'commission_rate' => $commissionRate,
+            'commission_amount' => 0,
+            'sales_snapshot' => [],
         ];
     }
 }

@@ -34,6 +34,7 @@ class FreshMarketDemoSeeder extends Seeder
     {
         DB::transaction(function (): void {
             $company = Company::query()->firstOrFail();
+            $company->update(['name' => 'FreshMarket']);
             $user = User::query()
                 ->where('company_id', $company->id)
                 ->orderBy('id')

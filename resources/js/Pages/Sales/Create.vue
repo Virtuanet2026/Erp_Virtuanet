@@ -23,17 +23,6 @@ import DeliveryLocationPicker from '@/Components/DeliveryLocationPicker.vue';
 
 const page = usePage();
 
-watch(() => page.props, (newProps) => {
-    // Esto nos dirá en consola TODO lo que llega del servidor
-    console.log("Datos recibidos del servidor:", newProps);
-
-    if (newProps.flash?.error) {
-        alert("🚨 " + newProps.flash.error);
-        // Limpiamos para evitar bucles
-        newProps.flash.error = null;
-    }
-}, { deep: true, immediate: true });
-
 const props = defineProps({
     customers: Array,
     products: Array,      
@@ -48,8 +37,12 @@ const form = useForm({
     due_date: null,
     items: [],
     discount_amount: 0,
+    apply_tax: true,
     tax_rate: 19,
-    payment_method: null,
+    payment_type: 'full',
+    payment_method: 'efectivo',
+    payment_amount: null,
+    payment_reference: '',
     requires_delivery: false,
     delivery_address_source: 'registered',
     delivery_address: '',
@@ -68,6 +61,7 @@ const selectedCustomer = computed(() => (
 const quantity = ref(1);
 const unitPrice = ref(0);
 const lineDiscountAmount = ref(0);
+const submissionMessage = ref('');
 
 const unitDetails = {
     unidad: { singular: 'unidad', plural: 'unidades', abbreviation: 'un.', fractional: false },
@@ -113,6 +107,12 @@ const paymentMethods = [
     { label: 'Transferencia', value: 'transferencia' },
     { label: 'Cheque', value: 'cheque' },
     { label: 'Otro', value: 'otro' },
+];
+
+const paymentTypes = [
+    { label: 'Pago total', value: 'full' },
+    { label: 'Abono parcial + crédito', value: 'partial' },
+    { label: 'Todo a crédito', value: 'credit' },
 ];
 
 watch(
@@ -226,12 +226,61 @@ const subtotalAfterDiscount = computed(() => {
 });
 
 const taxAmount = computed(() => {
-    return subtotalAfterDiscount.value * (form.tax_rate / 100);
+    if (!form.apply_tax) return 0;
+
+    return subtotalAfterDiscount.value * ((Number(form.tax_rate) || 0) / 100);
 });
 
 const total = computed(() => {
     return subtotalAfterDiscount.value + taxAmount.value;
 });
+
+const effectivePaymentAmount = computed(() => {
+    if (form.payment_type === 'full') return Math.max(total.value, 0);
+    if (form.payment_type === 'credit') return 0;
+
+    return Math.min(Math.max(Number(form.payment_amount) || 0, 0), Math.max(total.value, 0));
+});
+
+const creditAmount = computed(() => Math.max(total.value - effectivePaymentAmount.value, 0));
+const availableCredit = computed(() => Math.max(
+    Number(selectedCustomer.value?.credit_limit || 0)
+        - Number(selectedCustomer.value?.current_balance || 0)
+        - Number(selectedCustomer.value?.credit_adjustment_balance || 0),
+    0,
+));
+const formErrorMessages = computed(() => Object.values(form.errors)
+    .flatMap((message) => Array.isArray(message) ? message : [message])
+    .filter(Boolean));
+const flashError = computed(() => page.props.flash?.error || '');
+
+const setSuggestedDueDate = () => {
+    if (form.payment_type === 'full' || !form.sale_date) {
+        form.due_date = null;
+        return;
+    }
+
+    const dueDate = new Date(form.sale_date);
+    dueDate.setDate(dueDate.getDate() + Number(selectedCustomer.value?.credit_days || 30));
+    form.due_date = dueDate;
+};
+
+watch(
+    [() => form.payment_type, () => form.customer_id, () => form.sale_date],
+    ([paymentType]) => {
+        submissionMessage.value = '';
+
+        if (paymentType === 'credit') {
+            form.payment_method = null;
+            form.payment_amount = 0;
+        } else {
+            form.payment_method ||= 'efectivo';
+            if (paymentType === 'full') form.payment_amount = null;
+        }
+
+        setSuggestedDueDate();
+    },
+);
 
 const formatCurrency = (value) => {
     return new Intl.NumberFormat('es-CL', {
@@ -242,6 +291,8 @@ const formatCurrency = (value) => {
 };
 
 const submit = () => {
+    submissionMessage.value = '';
+
     if (form.items.length === 0) {
         alert("Debe agregar al menos un producto");
         return;
@@ -285,18 +336,19 @@ const submit = () => {
             ...payload,
             sale_date: forceExactDate(data.sale_date),
             due_date: forceExactDate(data.due_date),
-            payment_amount: data.payment_method ? total.value : 0,
-            payment_reference: null,
+            apply_tax: Boolean(data.apply_tax),
+            tax_rate: data.apply_tax ? Number(data.tax_rate ?? 0) : 0,
+            payment_method: data.payment_type === 'credit' ? null : data.payment_method,
+            payment_amount: effectivePaymentAmount.value,
+            payment_reference: data.payment_reference || null,
             notes: null,
         };
     }).post(route('sales.store'), {
         preserveScroll: true,
-        onSuccess: () => {
-            console.log("Venta guardada con éxito el día seleccionado");
+        onError: () => {
+            submissionMessage.value = 'No se pudo guardar la venta. Revisa los campos indicados.';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         },
-        onFinish: () => {
-            form.processing = false;
-        }
     });
 };
 
@@ -313,6 +365,16 @@ const submit = () => {
                     <Link :href="route('sales.index')">
                         <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" text></Button>
                     </Link>
+                </div>
+
+                <div
+                    v-if="flashError || submissionMessage || formErrorMessages.length"
+                    class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+                >
+                    <p class="font-semibold">{{ flashError || submissionMessage || 'No se pudo guardar la venta.' }}</p>
+                    <ul v-if="formErrorMessages.length" class="mt-2 list-disc space-y-1 pl-5 text-sm">
+                        <li v-for="message in formErrorMessages" :key="message">{{ message }}</li>
+                    </ul>
                 </div>
 
                 <form @submit.prevent="submit">
@@ -527,8 +589,22 @@ const submit = () => {
                                         />
                                     </div>
 
-                                    <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_8rem] gap-3 items-center">
-                                        <span>Impuesto (%)</span>
+                                    <div class="flex items-center gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                                        <Checkbox
+                                            v-model="form.apply_tax"
+                                            inputId="apply_tax"
+                                            :binary="true"
+                                        />
+                                        <label for="apply_tax" class="cursor-pointer font-medium dark:text-white">
+                                            Aplicar impuesto / IVA
+                                        </label>
+                                    </div>
+
+                                    <div
+                                        v-if="form.apply_tax"
+                                        class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_8rem] gap-3 items-center"
+                                    >
+                                        <span>Tasa de impuesto (%)</span>
                                         <InputNumber
                                             v-model="form.tax_rate"
                                             suffix="%"
@@ -539,24 +615,109 @@ const submit = () => {
                                         />
                                     </div>
 
-                                    <FormField label="Método de Pago" :error="form.errors.payment_method">
+                                    <p v-else class="text-sm text-slate-500 dark:text-slate-400">
+                                        No se agregará impuesto al total. Úsalo si los precios ya incluyen IVA.
+                                    </p>
+
+                                    <FormField label="Forma de pago" :required="true" :error="form.errors.payment_type">
+                                        <Dropdown
+                                            v-model="form.payment_type"
+                                            :options="paymentTypes"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            class="w-full"
+                                        />
+                                    </FormField>
+
+                                    <FormField
+                                        v-if="form.payment_type !== 'credit'"
+                                        label="Método de pago"
+                                        :required="true"
+                                        :error="form.errors.payment_method"
+                                    >
                                         <Dropdown
                                             v-model="form.payment_method"
                                             :options="paymentMethods"
                                             optionLabel="label"
                                             optionValue="value"
-                                            placeholder="Sin pago / Venta a crédito"
-                                            showClear
+                                            placeholder="Seleccione el método"
                                             class="w-full"
                                         />
-                                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                            Al seleccionar un método se registrará el total como pagado.
-                                        </p>
                                     </FormField>
+
+                                    <FormField
+                                        v-if="form.payment_type === 'partial'"
+                                        label="Monto que paga ahora"
+                                        :required="true"
+                                        :error="form.errors.payment_amount"
+                                    >
+                                        <InputNumber
+                                            v-model="form.payment_amount"
+                                            mode="currency"
+                                            currency="CLP"
+                                            locale="es-CL"
+                                            :min="1"
+                                            :max="Math.max(total - 1, 1)"
+                                            class="w-full"
+                                            inputClass="w-full"
+                                        />
+                                    </FormField>
+
+                                    <FormField
+                                        v-if="form.payment_type !== 'full'"
+                                        label="Fecha de vencimiento"
+                                        :required="true"
+                                        :error="form.errors.due_date"
+                                    >
+                                        <Calendar
+                                            v-model="form.due_date"
+                                            dateFormat="dd/mm/yy"
+                                            :showIcon="true"
+                                            :manualInput="false"
+                                            class="w-full"
+                                        />
+                                    </FormField>
+
+                                    <FormField
+                                        v-if="form.payment_type !== 'credit'"
+                                        label="Referencia del pago"
+                                        :error="form.errors.payment_reference"
+                                    >
+                                        <InputText
+                                            v-model="form.payment_reference"
+                                            class="w-full"
+                                            placeholder="Opcional: operación, cheque, etc."
+                                        />
+                                    </FormField>
+
+                                    <div
+                                        v-if="form.payment_type !== 'full'"
+                                        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900/60 dark:bg-amber-950/30"
+                                    >
+                                        <div class="flex justify-between gap-4">
+                                            <span>Cupo disponible</span>
+                                            <strong>{{ formatCurrency(availableCredit) }}</strong>
+                                        </div>
+                                        <div class="mt-1 flex justify-between gap-4" :class="creditAmount > availableCredit ? 'text-red-600 dark:text-red-300' : ''">
+                                            <span>Saldo que quedará a crédito</span>
+                                            <strong>{{ formatCurrency(creditAmount) }}</strong>
+                                        </div>
+                                        <p v-if="creditAmount > availableCredit" class="mt-2 font-semibold text-red-600 dark:text-red-300">
+                                            El cliente no tiene cupo suficiente para este saldo.
+                                        </p>
+                                    </div>
 
                                     <div class="flex justify-between text-xl font-bold pt-4 border-t dark:border-gray-700">
                                         <span>TOTAL</span>
                                         <span class="text-blue-600 dark:text-blue-400">{{ formatCurrency(total) }}</span>
+                                    </div>
+                                    <div v-if="form.payment_type !== 'credit'" class="flex justify-between text-sm">
+                                        <span>Pago inicial</span>
+                                        <span class="font-semibold text-emerald-700 dark:text-emerald-300">{{ formatCurrency(effectivePaymentAmount) }}</span>
+                                    </div>
+                                    <div v-if="creditAmount > 0" class="flex justify-between text-sm">
+                                        <span>Saldo pendiente</span>
+                                        <span class="font-semibold text-amber-700 dark:text-amber-300">{{ formatCurrency(creditAmount) }}</span>
                                     </div>
                                 </div>
 
@@ -648,7 +809,7 @@ const submit = () => {
                     </Card>
 
                     <div class="flex justify-end gap-3">
-                        <Button label="Guardar Venta" icon="pi pi-check" severity="success" size="large" :loading="form.processing" :disabled="form.items.length === 0" type="submit"></Button>
+                        <Button label="Guardar Venta" icon="pi pi-check" severity="success" size="large" :loading="form.processing" :disabled="form.items.length === 0 || form.processing" type="submit"></Button>
                     </div>
                 </form>
             </div>

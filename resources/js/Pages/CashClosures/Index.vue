@@ -136,9 +136,18 @@ const paymentSeverity = (status) => ({
                                 :options="cashiers"
                                 optionLabel="name"
                                 optionValue="id"
+                                placeholder="Seleccione una cajera"
+                                :disabled="cashiers.length === 0"
                                 filter
                                 class="w-full"
-                            />
+                            >
+                                <template #option="{ option }">
+                                    <div>
+                                        <p class="font-semibold">{{ option.name }}</p>
+                                        <p class="text-xs text-slate-500">{{ option.role_label }}</p>
+                                    </div>
+                                </template>
+                            </Dropdown>
                         </div>
                         <div class="flex items-end">
                             <Button label="Consultar jornada" icon="pi pi-search" class="w-full" @click="applyFilters" />
@@ -147,6 +156,19 @@ const paymentSeverity = (status) => ({
                 </template>
             </Card>
 
+            <Card v-if="!cashier">
+                <template #content>
+                    <div class="py-8 text-center">
+                        <i class="pi pi-users text-4xl text-amber-500"></i>
+                        <h2 class="mt-4 text-lg font-bold text-slate-900 dark:text-white">No hay cajeras activas</h2>
+                        <p class="mt-2 text-sm text-slate-500">
+                            Crea un usuario y asígnale el rol Cajera para consultar y cerrar sus jornadas.
+                        </p>
+                    </div>
+                </template>
+            </Card>
+
+            <template v-else>
             <div class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <img
                     v-if="cashier.avatar_url"
@@ -158,7 +180,10 @@ const paymentSeverity = (status) => ({
                     {{ cashier.name?.charAt(0) }}
                 </span>
                 <div>
-                    <p class="font-bold text-slate-900 dark:text-white">{{ cashier.name }}</p>
+                    <div class="flex items-center gap-2">
+                        <p class="font-bold text-slate-900 dark:text-white">{{ cashier.name }}</p>
+                        <Tag :value="cashier.role_label" severity="info" />
+                    </div>
                     <p class="text-sm text-slate-500">{{ cashier.email }} · {{ filters.date }}</p>
                 </div>
                 <Tag
@@ -330,6 +355,7 @@ const paymentSeverity = (status) => ({
                     </DataTable>
                 </template>
             </Card>
+            </template>
 
             <Card>
                 <template #title>Registro histórico de cierres</template>

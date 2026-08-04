@@ -27,7 +27,7 @@ const submit = () => {
 </script>
 
 <template>
-    <GuestLayout>
+    <GuestLayout background-image="/images/login.png">
         <Head title="Iniciar sesión" />
 
         <p class="eyebrow">Bienvenido de vuelta</p>

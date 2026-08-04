@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use App\Models\Company;
+use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
 
         // Crear empresa demo
         $company = Company::create([
-            'name' => 'Teknobyte',
+            'name' => 'FreshMarket',
             'email' => 'contacto@teknobyte.com',
             'phone' => '123456789',
             'address' => 'Dirección Principal',
@@ -50,15 +50,15 @@ class DatabaseSeeder extends Seeder
         ]);
         $gerente->assignRole('Gerente');
 
-        // Crear usuario Vendedor
-        $vendedor = User::create([
+        // Crear usuario Cajera
+        $cajera = User::create([
             'company_id' => $company->id,
-            'name' => 'Vendedor',
-            'email' => 'vendedor@teknobyte.com',
+            'name' => 'Cajera',
+            'email' => 'cajera@freshmarket.cl',
             'password' => Hash::make('password'),
             'is_active' => true,
         ]);
-        $vendedor->assignRole('Vendedor');
+        $cajera->assignRole('Cajera');
 
         // Crear usuario Contador
         $contador = User::create([

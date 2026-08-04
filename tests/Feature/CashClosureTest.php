@@ -12,6 +12,8 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class CashClosureTest extends TestCase
@@ -87,6 +89,47 @@ class CashClosureTest extends TestCase
         $this->actingAs($otherCashier)
             ->get(route('cash-closures.pdf', $closure))
             ->assertForbidden();
+    }
+
+    public function test_cashier_selector_only_lists_active_users_with_cashier_role(): void
+    {
+        $company = Company::create(['name' => 'FreshMarket', 'is_active' => true]);
+        $manager = User::factory()->create(['company_id' => $company->id, 'name' => 'Gerente']);
+        $manager->assignRole('Super Admin');
+        $manager->givePermissionTo(Permission::firstOrCreate(['name' => 'users.view', 'guard_name' => 'web']));
+        $cashier = User::factory()->create(['company_id' => $company->id, 'name' => 'Lena']);
+        $cashier->assignRole('Cajera');
+        $accountant = User::factory()->create(['company_id' => $company->id, 'name' => 'Contadora']);
+        $accountant->assignRole('Contador');
+        $courier = User::factory()->create(['company_id' => $company->id, 'name' => 'Repartidor']);
+        $courier->assignRole('Repartidor');
+
+        $this->actingAs($manager)
+            ->get(route('cash-closures.index', ['user_id' => $accountant->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cashier.id', $cashier->id)
+                ->where('cashier.name', 'Lena')
+                ->has('cashiers', 1)
+                ->where('cashiers.0.id', $cashier->id)
+                ->where('cashiers.0.name', 'Lena')
+                ->where('cashiers.0.role_label', 'Cajera'));
+    }
+
+    public function test_manager_sees_an_empty_state_when_company_has_no_cashiers(): void
+    {
+        $company = Company::create(['name' => 'FreshMarket', 'is_active' => true]);
+        $manager = User::factory()->create(['company_id' => $company->id]);
+        $manager->assignRole('Super Admin');
+        $manager->givePermissionTo(Permission::firstOrCreate(['name' => 'users.view', 'guard_name' => 'web']));
+
+        $this->actingAs($manager)
+            ->get(route('cash-closures.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cashier', null)
+                ->has('cashiers', 0)
+                ->where('filters.user_id', null));
     }
 
     private function createCashierWithSales(): array

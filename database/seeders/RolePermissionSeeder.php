@@ -79,13 +79,6 @@ class RolePermissionSeeder extends Seeder
             'collections.view', 'collections.manage',
         ]);
 
-        $vendedorRole = Role::firstOrCreate(['name' => 'Vendedor', 'guard_name' => 'web']);
-        $vendedorRole->givePermissionTo([
-            'dashboard.view',
-            'sales.view',
-            'cash_closures.view', 'cash_closures.create', 'cash_closures.export',
-        ]);
-
         $contadorRole = Role::firstOrCreate(['name' => 'Contador', 'guard_name' => 'web']);
         $contadorRole->givePermissionTo([
             'dashboard.view',

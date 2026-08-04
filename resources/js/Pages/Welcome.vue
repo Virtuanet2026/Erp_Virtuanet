@@ -29,40 +29,48 @@ const currentYear = new Date().getFullYear();
             </div>
         </header>
 
-        <section class="relative flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
-            <div class="w-full max-w-lg">
-                <div class="surface-card overflow-hidden p-7 text-center sm:p-10">
-                    <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
-                        <i class="pi pi-lock text-2xl"></i>
-                    </div>
+        <section class="relative isolate flex flex-1 items-center justify-center overflow-hidden px-5 py-12 sm:px-8">
+            <div class="absolute inset-0 -z-20 overflow-hidden" aria-hidden="true">
+                <img
+                    src="/images/banner.png"
+                    alt=""
+                    class="block h-full w-full object-cover object-center"
+                />
+            </div>
+            <div
+                class="absolute inset-0 -z-10 bg-slate-950/10 dark:bg-slate-950/25"
+                aria-hidden="true"
+            ></div>
 
-                    <div class="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <div class="relative flex w-full justify-center lg:justify-end lg:pr-2 xl:pr-4">
+                <div class="surface-card w-full max-w-lg overflow-hidden border border-white/70 !bg-white/75 p-7 text-center shadow-2xl shadow-emerald-950/45 backdrop-blur-md sm:p-10 dark:border-emerald-900/50 dark:!bg-slate-900/75">
+                    <div class="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-300/90 bg-white/90 px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.14em] text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800/90 dark:text-slate-100">
                         <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
                         Acceso restringido
                     </div>
 
-                    <h1 class="mt-5 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
+                    <h1 class="mt-5 text-3xl font-black tracking-tight text-emerald-950 drop-shadow-[0_1px_0_rgba(255,255,255,0.8)] sm:text-4xl dark:text-white dark:drop-shadow-none">
                         Portal interno FreshMarket
                     </h1>
-                    <p class="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-500 sm:text-base dark:text-slate-400">
+                    <p class="mx-auto mt-4 max-w-md text-sm font-semibold leading-6 text-slate-700 drop-shadow-[0_1px_0_rgba(255,255,255,0.75)] sm:text-base dark:text-slate-200 dark:drop-shadow-none">
                         Plataforma privada para la gestión de ventas, inventario, compras y reportes.
                         El acceso está disponible exclusivamente para personal autorizado.
                     </p>
 
-                    <Link :href="route('login')" class="btn-primary mt-8 w-full py-3.5">
+                    <Link :href="route('login')" class="btn-primary mt-8 w-full bg-emerald-700 py-3.5 shadow-lg shadow-emerald-900/20 hover:bg-emerald-800 focus:ring-emerald-500">
                         <i class="pi pi-sign-in"></i>
                         Iniciar sesión
                     </Link>
 
-                    <div class="mt-6 flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+                    <div class="mt-6 flex items-center justify-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                         <i class="pi pi-shield"></i>
                         Las actividades de acceso pueden ser registradas
                     </div>
-                </div>
 
-                <p class="mt-6 text-center text-xs text-slate-400 dark:text-slate-600">
-                    &copy; {{ currentYear }} FreshMarket · Uso interno
-                </p>
+                    <p class="mt-5 border-t border-slate-300/80 pt-4 text-center text-xs font-semibold text-slate-600 dark:border-slate-600/80 dark:text-slate-300">
+                        &copy; {{ currentYear }} FreshMarket · Uso interno
+                    </p>
+                </div>
             </div>
         </section>
     </main>

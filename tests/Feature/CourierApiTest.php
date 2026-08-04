@@ -8,6 +8,9 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Notifications\NewDeliveryNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CourierApiTest extends TestCase
@@ -87,13 +90,62 @@ class CourierApiTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $user->assignRole('Vendedor');
+        $user->assignRole('Contador');
 
         $this->postJson('/api/v1/courier/login', [
             'email' => $user->email,
             'password' => 'password',
             'device_name' => 'Android',
         ])->assertForbidden();
+    }
+
+    public function test_courier_can_update_profile_avatar_and_password_without_changing_email(): void
+    {
+        Storage::fake('public');
+
+        $company = Company::create(['name' => 'FreshMarket', 'is_active' => true]);
+        $courier = User::factory()->create([
+            'company_id' => $company->id,
+            'email' => 'repartidor@freshmarket.cl',
+            'password' => 'password',
+            'is_active' => true,
+        ]);
+        $courier->assignRole('Repartidor');
+        $token = $courier->createToken('Android', ['courier'])->plainTextToken;
+        $headers = ['Authorization' => 'Bearer '.$token];
+
+        $this->patchJson('/api/v1/courier/me', [
+            'name' => 'Repartidor Actualizado',
+            'phone' => '+56911112222',
+        ], $headers)->assertOk()
+            ->assertJsonPath('user.name', 'Repartidor Actualizado')
+            ->assertJsonPath('user.phone', '+56911112222')
+            ->assertJsonPath('user.email', 'repartidor@freshmarket.cl');
+
+        $this->patchJson('/api/v1/courier/me', [
+            'email' => 'otro@correo.cl',
+        ], $headers)->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        $this->withHeaders($headers)->post('/api/v1/courier/me/avatar', [
+            'avatar' => UploadedFile::fake()->image('perfil.jpg', 400, 400),
+        ])->assertOk()->assertJsonPath('user.email', 'repartidor@freshmarket.cl');
+
+        $avatar = $courier->fresh()->avatar;
+        $this->assertNotNull($avatar);
+        Storage::disk('public')->assertExists($avatar);
+
+        $this->patchJson('/api/v1/courier/me/password', [
+            'current_password' => 'password',
+            'password' => 'nueva-clave-123',
+            'password_confirmation' => 'nueva-clave-123',
+        ], $headers)->assertOk();
+
+        $this->assertTrue(Hash::check('nueva-clave-123', $courier->fresh()->password));
+
+        $this->deleteJson('/api/v1/courier/me/avatar', [], $headers)
+            ->assertOk()
+            ->assertJsonPath('user.avatar_url', null);
+        Storage::disk('public')->assertMissing($avatar);
     }
 
     private function delivery(Company $company, User $seller, Customer $customer): Sale

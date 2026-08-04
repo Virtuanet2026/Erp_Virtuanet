@@ -11,14 +11,16 @@ use App\Models\ProductStock;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\User;
-use App\Notifications\NewSaleNotification;
 use App\Notifications\NewDeliveryNotification;
+use App\Notifications\NewSaleNotification;
 use App\Notifications\PaymentPendingNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
@@ -153,8 +155,10 @@ class SaleController extends Controller
             'items.*.discount_percentage' => 'nullable|numeric|min:0|max:100',
             'items.*.discount_amount' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
-            'tax_rate' => 'required|numeric|min:0|max:100',
+            'apply_tax' => 'nullable|boolean',
+            'tax_rate' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string',
+            'payment_type' => 'nullable|in:full,partial,credit',
             'payment_method' => 'nullable|in:efectivo,tarjeta,transferencia,cheque,otro',
             'payment_amount' => 'nullable|numeric|min:0',
             'payment_reference' => 'nullable|string',
@@ -179,6 +183,11 @@ class SaleController extends Controller
 
         try {
             DB::beginTransaction();
+
+            $customer = Customer::query()
+                ->where('company_id', auth()->user()->company_id)
+                ->lockForUpdate()
+                ->findOrFail($validated['customer_id']);
 
             // / Obtener el siguiente número de venta
             $serie = $validated['document_type'] === 'factura' ? 'F001' : 'B001';
@@ -246,9 +255,79 @@ class SaleController extends Controller
             $subtotalAfterDiscount = $subtotal - $generalDiscount;
 
             // Calcular impuestos sobre el subtotal
-            $taxRate = $validated['tax_rate'];
+            $taxRate = ($validated['apply_tax'] ?? true)
+                && array_key_exists('tax_rate', $validated)
+                && $validated['tax_rate'] !== null
+                ? (float) $validated['tax_rate']
+                : 0.0;
             $taxAmount = $subtotalAfterDiscount * ($taxRate / 100);
             $total = $subtotalAfterDiscount + $taxAmount;
+
+            if ($subtotalAfterDiscount < 0 || $total <= 0) {
+                throw ValidationException::withMessages([
+                    'discount_amount' => 'El descuento no puede superar el subtotal de la venta.',
+                ]);
+            }
+
+            $requestedPayment = round((float) ($validated['payment_amount'] ?? 0), 2);
+            $paymentType = $validated['payment_type'] ?? match (true) {
+                $requestedPayment <= 0 => 'credit',
+                $requestedPayment >= round($total, 2) => 'full',
+                default => 'partial',
+            };
+
+            $paymentAmount = match ($paymentType) {
+                'full' => round($total, 2),
+                'partial' => $requestedPayment,
+                'credit' => 0.0,
+            };
+
+            if ($paymentType === 'partial' && ($paymentAmount <= 0 || $paymentAmount >= round($total, 2))) {
+                throw ValidationException::withMessages([
+                    'payment_amount' => 'El abono debe ser mayor que cero y menor que el total.',
+                ]);
+            }
+
+            if ($paymentAmount > 0 && empty($validated['payment_method'])) {
+                throw ValidationException::withMessages([
+                    'payment_method' => 'Selecciona el método utilizado para el pago.',
+                ]);
+            }
+
+            $creditAmount = max(round($total - $paymentAmount, 2), 0);
+            $dueDate = null;
+
+            if ($creditAmount > 0) {
+                $usedCredit = (float) Sale::query()
+                    ->where('customer_id', $customer->id)
+                    ->where('status', 'confirmed')
+                    ->sum('balance');
+                $creditLimit = (float) $customer->credit_limit;
+                $availableCredit = max(
+                    $creditLimit - $usedCredit - (float) $customer->credit_adjustment_balance,
+                    0,
+                );
+
+                if ($creditLimit <= 0) {
+                    throw ValidationException::withMessages([
+                        'payment_type' => 'El cliente no tiene una línea de crédito habilitada.',
+                    ]);
+                }
+
+                if ($creditAmount > $availableCredit) {
+                    throw ValidationException::withMessages([
+                        'payment_amount' => 'El saldo a crédito supera el cupo disponible del cliente ('.number_format($availableCredit, 0, ',', '.').').',
+                    ]);
+                }
+
+                $dueDate = $validated['due_date']
+                    ?? Carbon::parse($validated['sale_date'])
+                        ->addDays($customer->credit_days ?: 30)
+                        ->toDateString();
+            }
+
+            $validated['payment_type'] = $paymentType;
+            $validated['payment_amount'] = $paymentAmount;
 
             // Calcular el impuesto por cada item
             foreach ($itemsData as &$item) {
@@ -267,7 +346,7 @@ class SaleController extends Controller
                 'serie' => $serie,
                 'correlative' => $correlative,
                 'sale_date' => $validated['sale_date'],
-                'due_date' => $validated['due_date'] ?? null,
+                'due_date' => $dueDate,
                 'payment_status' => 'pending',
                 'subtotal' => $subtotal,
                 'discount_amount' => $generalDiscount,
@@ -324,9 +403,11 @@ class SaleController extends Controller
             }
 
             // Registrar el pago inicial si fue proporcionado
-            if ($request->filled('payment_amount') && $validated['payment_amount'] > 0) {
+            if ($paymentAmount > 0) {
                 $this->registerPayment($sale, $validated);
             }
+
+            $this->refreshCustomerBalance($customer);
 
             DB::commit();
 
@@ -378,6 +459,12 @@ class SaleController extends Controller
             return redirect()->route('sales.show', $sale->id)
                 ->with('success', 'Venta creada exitosamente');
 
+        } catch (ValidationException $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            throw $e;
         } catch (\Exception $e) {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();
@@ -470,6 +557,8 @@ class SaleController extends Controller
 
             $sale->save();
 
+            $this->refreshCustomerBalance($sale->customer);
+
             DB::commit();
 
             return back()->with('success', 'Pago registrado exitosamente');
@@ -557,6 +646,19 @@ class SaleController extends Controller
         $sale->save();
 
         return $payment;
+    }
+
+    /**
+     * Sincroniza la deuda visible del cliente con los saldos reales de sus ventas.
+     */
+    private function refreshCustomerBalance(Customer $customer): void
+    {
+        $customer->update([
+            'current_balance' => Sale::query()
+                ->where('customer_id', $customer->id)
+                ->where('status', 'confirmed')
+                ->sum('balance'),
+        ]);
     }
 
     /**

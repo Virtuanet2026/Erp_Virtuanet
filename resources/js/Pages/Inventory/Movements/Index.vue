@@ -237,24 +237,3 @@ const formatDate = (date) => {
         </div>
     </AuthenticatedLayout>
 </template>
-
-<style scoped>
-:deep(.p-datatable .p-datatable-tbody > tr:nth-child(even)) {
-    background-color: rgba(0, 0, 0, 0.02);
-}
-
-:deep(.dark .p-datatable .p-datatable-tbody > tr:nth-child(even)) {
-    background-color: rgba(255, 255, 255, 0.02);
-}
-
-:deep(.p-datatable .p-datatable-thead > tr > th) {
-    background-color: #f3f4f6;
-    color: #374151;
-    font-weight: 600;
-}
-
-:deep(.dark .p-datatable .p-datatable-thead > tr > th) {
-    background-color: #1f2937;
-    color: #e5e7eb;
-}
-</style>

@@ -122,15 +122,9 @@
         @endif
         <tr><td class="label">Impuesto ({{ number_format((float) $sale->tax_rate, 1) }}%)</td><td class="value">{{ $money($sale->tax_amount) }}</td></tr>
         <tr class="grand"><td>TOTAL</td><td class="value">{{ $money($sale->total) }}</td></tr>
-        <tr>
-            <td class="label">Pagado</td>
-            <td class="value">
-                {{ $money($sale->paid_amount) }}
-                <span class="badge {{ $sale->balance <= 0 ? 'badge-paid' : 'badge-pending' }}">
-                    {{ $sale->balance <= 0 ? 'PAGADO' : 'PENDIENTE' }}
-                </span>
-            </td>
-        </tr>
+        @if($sale->balance > 0 && $sale->paid_amount > 0)
+            <tr><td class="label">Abonado</td><td class="value">{{ $money($sale->paid_amount) }}</td></tr>
+        @endif
         @if($sale->balance > 0)
             <tr><td class="label">Saldo</td><td class="value"><strong>{{ $money($sale->balance) }}</strong></td></tr>
         @endif
