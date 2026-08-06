@@ -256,3 +256,194 @@
     border-color: #c9baa0;
     background: #fbf8f1;
 }
+
+/* Variante nocturna de la paleta Fresh Market. */
+.dark {
+    background: #151b17;
+}
+
+.dark body {
+    background: #151b17;
+    color: #ded7ca;
+}
+
+.dark .market-app-theme {
+    --p-primary-color: #e46a42;
+    --p-primary-hover-color: #ef7b54;
+    --p-primary-active-color: #c8522d;
+    --p-primary-contrast-color: #fffaf2;
+    --p-highlight-background: #493126;
+    --p-highlight-color: #ffc0aa;
+    background: #151b17;
+    color: #ded7ca;
+}
+
+.dark .app-backdrop,
+.dark .market-app-theme .customer-view {
+    background-image:
+        radial-gradient(circle at 90% 8%, rgb(216 90 48 / 0.12), transparent 28rem),
+        radial-gradient(circle at 5% 0%, rgb(84 125 96 / 0.12), transparent 24rem) !important;
+    background-color: #171e1a !important;
+}
+
+.dark .surface-card,
+.dark .market-app-theme .p-card,
+.dark .market-app-theme .customer-panel,
+.dark .market-app-theme .customer-stat {
+    border-color: #434c42 !important;
+    background: #222a24 !important;
+    color: #ded7ca;
+    box-shadow: 0 14px 30px -24px rgb(0 0 0 / 0.75);
+}
+
+.dark .surface-card-interactive:hover {
+    border-color: #66715f !important;
+}
+
+.dark .page-title,
+.dark .stat-value,
+.dark .market-app-theme .market-page-heading h1,
+.dark .market-app-theme .market-page-heading h2,
+.dark .market-app-theme .customer-page-title,
+.dark .market-app-theme .customer-name,
+.dark .market-app-theme .customer-stat-value {
+    color: #eaf3de !important;
+}
+
+.dark .eyebrow,
+.dark .market-app-theme .customer-eyebrow {
+    color: #ee8a66 !important;
+}
+
+.dark .page-description,
+.dark .stat-label,
+.dark .market-app-theme .customer-description,
+.dark .market-app-theme .customer-stat-label,
+.dark .market-app-theme .customer-document {
+    color: #aaa99f !important;
+}
+
+.dark .field-label,
+.dark .market-app-theme .customer-label,
+.dark .market-app-theme .customer-contact {
+    color: #d4cdbf !important;
+}
+
+.dark .btn-secondary {
+    border-color: #505a4d;
+    background: #222a24;
+    color: #eaf3de;
+}
+
+.dark .btn-secondary:hover {
+    border-color: #687464;
+    background: #2b342d;
+}
+
+.dark .field-control {
+    border-color: #505a4d;
+    background: #1b231e;
+    color: #f4efe5;
+}
+
+.dark .market-app-theme .bg-white:not(.customer-user-trigger),
+.dark .market-app-theme .bg-slate-50,
+.dark .market-app-theme .bg-gray-50 {
+    background-color: #222a24 !important;
+}
+
+.dark .market-app-theme .border-slate-200,
+.dark .market-app-theme .border-gray-200 {
+    border-color: #434c42 !important;
+}
+
+.dark .market-app-theme .p-card-body,
+.dark .market-app-theme .p-card-content,
+.dark .market-app-theme .p-datatable,
+.dark .market-app-theme .p-paginator {
+    background: #222a24 !important;
+    color: #ded7ca !important;
+}
+
+.dark .market-app-theme .p-datatable-thead > tr > th,
+.dark .p-datatable .p-datatable-thead > tr > th {
+    border-color: #465046 !important;
+    background: #1b2d25 !important;
+    color: #b9bdaf !important;
+}
+
+.dark .market-app-theme .p-datatable-tbody > tr {
+    background: #222a24 !important;
+    color: #eee8dc !important;
+}
+
+.dark .market-app-theme .p-datatable-tbody > tr:nth-child(even) {
+    background: #29322b !important;
+}
+
+.dark .market-app-theme .p-datatable-tbody > tr:hover {
+    background: #303b32 !important;
+}
+
+.dark .market-app-theme .p-datatable-tbody > tr > td,
+.dark .market-app-theme .p-paginator {
+    border-color: #3d463e !important;
+}
+
+.dark .market-app-theme .p-inputtext,
+.dark .market-app-theme .p-select,
+.dark .market-app-theme .p-datepicker,
+.dark .market-app-theme select,
+.dark .market-app-theme textarea,
+.dark .market-app-theme input:not([type='checkbox']):not([type='radio']) {
+    border-color: #505a4d;
+    background: #1b231e;
+    color: #f4efe5;
+}
+
+.dark .market-app-theme .p-inputtext::placeholder,
+.dark .market-app-theme input::placeholder,
+.dark .market-app-theme textarea::placeholder {
+    color: #817f78;
+}
+
+.dark .market-app-theme .p-inputtext:focus,
+.dark .market-app-theme .p-select.p-focus,
+.dark .market-app-theme textarea:focus,
+.dark .market-app-theme select:focus,
+.dark .market-app-theme input:focus {
+    border-color: #e46a42;
+    box-shadow: 0 0 0 1px #e46a42;
+}
+
+.dark .market-app-theme .p-button-secondary:not(.p-button-text) {
+    border-color: #505a4d;
+    background: #222a24;
+    color: #eaf3de;
+}
+
+.dark .market-app-theme .p-button-secondary:not(.p-button-text):hover {
+    border-color: #687464;
+    background: #2b342d;
+}
+
+.dark .market-app-theme .customer-filters .p-inputtext,
+.dark .market-app-theme .customer-filters .p-select {
+    border-color: #505a4d !important;
+    background: #1b231e !important;
+    color: #f4efe5 !important;
+}
+
+.dark .market-app-theme .customer-table-panel .p-datatable-thead > tr > th {
+    background: #1b2d25 !important;
+    color: #b9bdaf !important;
+}
+
+.dark .market-app-theme .customer-table-panel .p-datatable-tbody > tr {
+    background: #222a24 !important;
+    color: #eee8dc !important;
+}
+
+.dark .market-app-theme .customer-table-panel .p-datatable-tbody > tr:nth-child(even) {
+    background: #29322b !important;
+}
