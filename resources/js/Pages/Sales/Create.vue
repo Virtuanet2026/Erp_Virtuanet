@@ -358,15 +358,23 @@ const submit = () => {
     <Head title="Nueva Venta" ></Head>
 
     <AuthenticatedLayout>
+        <template #header>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="eyebrow">Operación comercial</p>
+                    <h1 class="page-title">Nueva venta</h1>
+                    <p class="page-description">
+                        Registra productos, condiciones de pago y datos de entrega de la operación.
+                    </p>
+                </div>
+                <Link :href="route('sales.index')">
+                    <Button label="Volver" icon="pi pi-arrow-left" severity="secondary"></Button>
+                </Link>
+            </div>
+        </template>
+
         <div class="py-12">
             <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                <div class="mb-6 flex justify-between items-center">
-                    <h2 class="text-3xl font-bold text-gray-800 dark:text-white">Nueva Venta</h2>
-                    <Link :href="route('sales.index')">
-                        <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" text></Button>
-                    </Link>
-                </div>
-
                 <div
                     v-if="flashError || submissionMessage || formErrorMessages.length"
                     class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"

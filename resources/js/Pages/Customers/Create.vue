@@ -55,10 +55,14 @@ const submit = () => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                    Nuevo Cliente
-                </h2>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="eyebrow">Gestión comercial</p>
+                    <h1 class="page-title">Nuevo cliente</h1>
+                    <p class="page-description">
+                        Registra sus datos de identificación, contacto y condiciones comerciales.
+                    </p>
+                </div>
                 <Link :href="route('customers.index')">
                     <Button label="Volver" icon="pi pi-arrow-left" severity="secondary"></Button>
                 </Link>

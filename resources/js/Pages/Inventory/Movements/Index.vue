@@ -101,13 +101,17 @@ const formatDate = (date) => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                    Movimientos de Inventario
-                </h2>
-                <div class="flex gap-2">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="eyebrow">Control de existencias</p>
+                    <h1 class="page-title">Movimientos de inventario</h1>
+                    <p class="page-description">
+                        Consulta entradas, salidas, ajustes y transferencias de stock entre bodegas.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
                     <Link :href="route('inventory.adjust')">
-                        <Button label="Ajustar Stock" icon="pi pi-wrench" severity="warning" :disabled="isLoading" ></Button>
+                        <Button label="Ajustar stock" icon="pi pi-wrench" severity="secondary" :disabled="isLoading" ></Button>
                     </Link>
                     <Link :href="route('inventory.transfer')">
                         <Button label="Transferir" icon="pi pi-arrow-right-arrow-left" severity="info" :disabled="isLoading" ></Button>
@@ -116,8 +120,7 @@ const formatDate = (date) => {
             </div>
         </template>
 
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="page-shell">
                 <Card>
                     <template #content>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -233,7 +236,6 @@ const formatDate = (date) => {
                         </DataTable>
                     </template>
                 </Card>
-            </div>
         </div>
     </AuthenticatedLayout>
 </template>

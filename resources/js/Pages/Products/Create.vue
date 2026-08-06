@@ -62,10 +62,14 @@ const submit = () => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                    Nuevo Producto
-                </h2>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="eyebrow">Catálogo e inventario</p>
+                    <h1 class="page-title">Nuevo producto</h1>
+                    <p class="page-description">
+                        Incorpora un producto con su información, precio e inventario inicial.
+                    </p>
+                </div>
                 <Link :href="route('products.index')">
                     <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" ></Button>
                 </Link>

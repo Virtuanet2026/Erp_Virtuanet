@@ -36,10 +36,14 @@ const submit = () => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex items-center justify-between">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
-                    Crear Nuevo Usuario
-                </h2>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="eyebrow">Administración y seguridad</p>
+                    <h1 class="page-title">Nuevo usuario</h1>
+                    <p class="page-description">
+                        Registra un usuario y define su rol, acceso y datos de contacto.
+                    </p>
+                </div>
                 <Link :href="route('users.index')">
                     <Button label="Volver" icon="pi pi-arrow-left" severity="secondary" ></Button>
                 </Link>

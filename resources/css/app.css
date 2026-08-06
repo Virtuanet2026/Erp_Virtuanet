@@ -4,11 +4,14 @@
 
 @layer base {
     html {
-        @apply scroll-smooth bg-slate-50;
+        @apply scroll-smooth;
+        background: #f1e8d9;
     }
 
     body {
-        @apply min-h-screen bg-slate-50 text-slate-700 selection:bg-blue-200 selection:text-blue-950 dark:bg-slate-950 dark:text-slate-300 dark:selection:bg-blue-800 dark:selection:text-white;
+        @apply min-h-screen text-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:selection:bg-blue-800 dark:selection:text-white;
+        background: #f1e8d9;
+        color: #4f4c43;
     }
 
     button,
@@ -16,7 +19,8 @@
     input,
     select,
     textarea {
-        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900;
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900;
+        --tw-ring-color: #d85a30;
     }
 }
 
@@ -30,55 +34,91 @@
     }
 
     .surface-card {
-        @apply rounded-2xl border border-slate-200/80 bg-white shadow-soft transition-colors dark:border-slate-800 dark:bg-slate-900;
+        @apply rounded-2xl border shadow-soft transition-colors dark:border-slate-800 dark:bg-slate-900;
+        border-color: #ddd2bd;
+        background: #fffdf9;
     }
 
     .surface-card-interactive {
-        @apply surface-card transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-panel dark:hover:border-blue-900;
+        @apply surface-card transition duration-200 hover:-translate-y-0.5 hover:shadow-panel dark:hover:border-blue-900;
+    }
+
+    .surface-card-interactive:hover {
+        border-color: #d8bba5;
     }
 
     .eyebrow {
-        @apply text-xs font-bold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400;
+        @apply text-xs font-bold uppercase tracking-[0.18em] dark:text-blue-400;
+        color: #b94a26;
     }
 
     .page-title {
-        @apply text-xl font-semibold tracking-tight text-slate-800 sm:text-2xl dark:text-slate-200;
+        @apply text-xl font-semibold tracking-tight sm:text-2xl dark:text-slate-200;
+        color: #0d3d2e;
     }
 
     .page-description {
-        @apply mt-1 text-sm text-slate-500 dark:text-slate-400;
+        @apply mt-1 text-sm dark:text-slate-400;
+        color: #6b6a63;
     }
 
     .stat-label {
-        @apply text-sm font-medium text-slate-500 dark:text-slate-400;
+        @apply text-sm font-medium dark:text-slate-400;
+        color: #6b6a63;
     }
 
     .stat-value {
-        @apply mt-2 text-2xl font-bold tracking-tight text-slate-700 dark:text-slate-200;
+        @apply mt-2 text-2xl font-bold tracking-tight dark:text-slate-200;
+        color: #0d3d2e;
     }
 
     .field-label {
-        @apply mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300;
+        @apply mb-2 block text-sm font-medium dark:text-slate-300;
+        color: #4f4c43;
     }
 
     .btn-primary {
-        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-600/20 disabled:pointer-events-none disabled:opacity-50;
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg disabled:pointer-events-none disabled:opacity-50;
+        background: #d85a30;
+        color: #fbf8f1;
+    }
+
+    .btn-primary:hover {
+        background: #b94a26;
+        box-shadow: 0 10px 22px -12px rgb(153 60 29 / 0.65);
     }
 
     .btn-secondary {
-        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+        @apply inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold shadow-sm transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+        border-color: #d8cdb8;
+        background: #fffdf9;
+        color: #0d3d2e;
+    }
+
+    .btn-secondary:hover {
+        border-color: #c9baa0;
+        background: #fbf8f1;
     }
 
     .field-control {
-        @apply block w-full rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white;
+        @apply block w-full rounded-xl px-3.5 py-2.5 text-sm shadow-sm transition placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white;
+        border-color: #d8cdb8;
+        background: #fffdf9;
+        color: #26251f;
+    }
+
+    .field-control:focus {
+        border-color: #d85a30;
+        --tw-ring-color: #d85a30;
     }
 }
 
 @layer utilities {
     .app-backdrop {
         background-image:
-            radial-gradient(circle at 8% 0%, rgb(59 130 246 / 0.08), transparent 28rem),
-            radial-gradient(circle at 92% 8%, rgb(127 166 16 / 0.07), transparent 26rem);
+            radial-gradient(circle at 90% 8%, rgb(216 90 48 / 0.1), transparent 28rem),
+            radial-gradient(circle at 5% 0%, rgb(13 61 46 / 0.06), transparent 24rem);
+        background-color: #f1e8d9;
     }
 
     .dark .app-backdrop {
@@ -99,8 +139,9 @@
 }
 
 .p-datatable .p-datatable-thead > tr > th {
-    background: rgb(248 250 252);
-    color: rgb(71 85 105);
+    border-color: #e5dfd0;
+    background: #f6f0e5;
+    color: #6b6a63;
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -116,4 +157,102 @@
 .p-select,
 .p-datepicker {
     border-radius: 0.75rem;
+}
+
+/* Tema cálido global para todas las vistas autenticadas. */
+.market-app-theme {
+    --p-primary-color: #d85a30;
+    --p-primary-hover-color: #b94a26;
+    --p-primary-active-color: #993c1d;
+    --p-primary-contrast-color: #fbf8f1;
+    --p-highlight-background: #faece7;
+    --p-highlight-color: #993c1d;
+    background: #f1e8d9;
+}
+
+.market-app-theme .market-page-heading {
+    border: 0 !important;
+    background: transparent !important;
+}
+
+.market-app-theme .market-page-heading h1,
+.market-app-theme .market-page-heading h2 {
+    color: #0d3d2e !important;
+}
+
+.market-app-theme .bg-white:not(.customer-user-trigger) {
+    background-color: #fffdf9 !important;
+}
+
+.market-app-theme .bg-slate-50,
+.market-app-theme .bg-gray-50 {
+    background-color: #f6f0e5 !important;
+}
+
+.market-app-theme .border-slate-200,
+.market-app-theme .border-gray-200 {
+    border-color: #ddd2bd !important;
+}
+
+.market-app-theme .p-card {
+    border: 1px solid #ddd2bd;
+    background: #fffdf9;
+    box-shadow: 0 12px 28px -24px rgb(67 48 25 / 0.55);
+}
+
+.market-app-theme .p-card-body,
+.market-app-theme .p-card-content,
+.market-app-theme .p-datatable,
+.market-app-theme .p-datatable-tbody > tr,
+.market-app-theme .p-paginator {
+    background: #fffdf9;
+}
+
+.market-app-theme .p-datatable-tbody > tr:nth-child(even) {
+    background: #fbf8f1;
+}
+
+.market-app-theme .p-datatable-tbody > tr > td,
+.market-app-theme .p-paginator {
+    border-color: #eee8da;
+}
+
+.market-app-theme .p-inputtext,
+.market-app-theme .p-select,
+.market-app-theme .p-datepicker,
+.market-app-theme select,
+.market-app-theme textarea {
+    border-color: #d8cdb8;
+    background: #fffdf9;
+    color: #26251f;
+}
+
+.market-app-theme .p-inputtext:focus,
+.market-app-theme .p-select.p-focus,
+.market-app-theme textarea:focus,
+.market-app-theme select:focus {
+    border-color: #d85a30;
+    box-shadow: 0 0 0 1px #d85a30;
+}
+
+.market-app-theme .p-button:not(.p-button-secondary):not(.p-button-danger):not(.p-button-text) {
+    border-color: #d85a30;
+    background: #d85a30;
+    color: #fbf8f1;
+}
+
+.market-app-theme .p-button:not(.p-button-secondary):not(.p-button-danger):not(.p-button-text):hover {
+    border-color: #b94a26;
+    background: #b94a26;
+}
+
+.market-app-theme .p-button-secondary:not(.p-button-text) {
+    border-color: #d8cdb8;
+    background: #fffdf9;
+    color: #0d3d2e;
+}
+
+.market-app-theme .p-button-secondary:not(.p-button-text):hover {
+    border-color: #c9baa0;
+    background: #fbf8f1;
 }

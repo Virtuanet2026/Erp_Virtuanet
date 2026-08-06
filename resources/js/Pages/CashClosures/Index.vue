@@ -116,7 +116,7 @@ const paymentSeverity = (status) => ({
             </div>
         </template>
 
-        <div class="mx-auto max-w-[1500px] space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        <div class="page-shell">
             <Card>
                 <template #content>
                     <div class="grid gap-4 md:grid-cols-[1fr_1fr_auto]">

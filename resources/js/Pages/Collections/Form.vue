@@ -92,14 +92,19 @@ const submit = () => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
+                    <p class="eyebrow">Gestión financiera</p>
+                    <h1 class="page-title">
                         {{ isEditing ? 'Editar línea de crédito' : 'Registrar crédito' }}
-                    </h2>
-                    <p v-if="isEditing" class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        {{ customer.name }} — {{ customer.document_type }}:
-                        {{ customer.document_number || 'Sin registrar' }}
+                    </h1>
+                    <p class="page-description">
+                        <template v-if="isEditing">
+                            Actualiza el cupo y las condiciones de crédito de {{ customer.name }}.
+                        </template>
+                        <template v-else>
+                            Define el límite, plazo y condiciones de crédito para un cliente.
+                        </template>
                     </p>
                 </div>
                 <Link :href="isEditing ? route('collections.show', customer.id) : route('collections.index')">
